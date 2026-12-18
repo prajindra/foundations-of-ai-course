@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A free, university-level, self-paced interactive course on the foundations of artificial intelligence: concepts, mathematics, how it works, and expert applications.">
+<title>Diagnostic: Foundations of Artificial Intelligence</title>
+<meta name="claude:search" content="A free, self-paced, university-level course on the foundations of artificial intelligence, with eight lectures from agents and search to neural networks, Transformers and reinforcement learning. Learners read concepts, typeset maths and applications, run interactive labs with live charts, and solve problem sets. Styled like a school workshop poster in putty, blue, red and yellow.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@700&family=Karla:wght@400;600&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="assets/css/style.css"></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><div class="crumb"><a href="index.html">Foundations of Artificial Intelligence</a> <span class="muted">/</span> Diagnostic</div><nav class="topnav" aria-label="Course"><a href="syllabus.html">Syllabus</a><a href="glossary.html">Glossary</a></nav><div class="progressbar" aria-label="Course progress"><span></span></div><span data-pct class="muted"></span></div></header>
+<main id="main">
+<div class="wrap lecture">
+<h1>Personalise your path</h1>
+<p class="meta">Diagnostic, about 5 minutes. There are no marks.</p>
+<p class="lead">Answer honestly and choose "I'm not sure" rather than guessing, so your path fits you.</p>
+<div class="card">
+  <h2>1. Which best describes you?</h2>
+  <div class="choice-row" id="roles"></div>
+</div>
+<h2>2. What do you already know?</h2>
+<p>Two questions for each lecture. Get both right and that lecture becomes a quick review.</p>
+<div id="quiz"></div>
+<div id="result" class="card" hidden></div>
+</div>
+</main>
+<footer><div class="wrap"><p>Foundations of Artificial Intelligence, a self-paced university-level course by Prajindra. Content current as of December 2026. Original material, licensed CC BY 4.0.</p></div></footer>
+<script src="assets/js/core.js"></script><script src="assets/js/viz.js"></script><script src="assets/js/course.js"></script>
+<script>
+Course.init(COURSE);
+const roleWrap = document.getElementById('roles');
+Object.entries(Course.roles).forEach(([k,v])=>{
+  const b = document.createElement('button'); b.className = 'btn ' + (Course.s.role===k ? '' : 'ghost'); b.textContent = v;
+  b.addEventListener('click', ()=>{ Course.s.role = k; Course.save(); roleWrap.querySelectorAll('button').forEach(x=>x.classList.add('ghost')); b.classList.remove('ghost'); });
+  roleWrap.appendChild(b);
+});
+const NS = "I'm not sure";
+const Q = [
+ {tag:'l1', q:'Which statement is true?', opts:['Deep learning is a branch of machine learning, which is a branch of AI','AI is a branch of deep learning','Machine learning and AI are unrelated',NS], a:0},
+ {tag:'l1', q:'An action has a 50% chance of an outcome worth 10 and a 50% chance of an outcome worth 2. What is its expected utility?', opts:['6','10','12',NS], a:0},
+ {tag:'l2', q:'Which search algorithm always expands the node with the lowest g(n) + h(n)?', opts:['Depth-first search','A*','Breadth-first search',NS], a:1},
+ {tag:'l2', q:'In a game tree, which algorithm computes the best move assuming the opponent also plays its best?', opts:['Minimax','k-means','Gradient descent',NS], a:0},
+ {tag:'l3', q:'A test for a rare condition is 95% accurate. A random person tests positive. The chance they have the condition is:', opts:['About 95%','Possibly much lower than 95%, depending on how rare it is','Exactly 5%',NS], a:1},
+ {tag:'l3', q:'Bayes\' theorem lets you compute:', opts:['P(A | B) from P(B | A), P(A) and P(B)','The derivative of a function','The shortest path in a graph',NS], a:0},
+ {tag:'l4', q:'In gradient descent, the learning rate controls:', opts:['How much training data is used','The size of each step downhill on the loss','The number of layers',NS], a:1},
+ {tag:'l4', q:'A model is excellent on training data and poor on new data. This is called:', opts:['Underfitting','Overfitting','Regularisation',NS], a:1},
+ {tag:'l5', q:'Precision is:', opts:['TP / (TP + FP)','TP / (TP + FN)','(TP + TN) / all',NS], a:0},
+ {tag:'l5', q:'The sigmoid function outputs values between:', opts:['−1 and 1','0 and 1','0 and infinity',NS], a:1},
+ {tag:'l6', q:'Backpropagation is an application of:', opts:['The chain rule of calculus','Bayes\' theorem','The Pythagorean theorem',NS], a:0},
+ {tag:'l6', q:'ReLU(z) equals:', opts:['1/(1+e^−z)','max(0, z)','z²',NS], a:1},
+ {tag:'l7', q:'In a Transformer, attention weights are computed with:', opts:['softmax(QKᵀ/√d) applied to V','A decision tree','Breadth-first search',NS], a:0},
+ {tag:'l7', q:'Raising the sampling temperature of a language model makes output:', opts:['More deterministic','More varied and random','Shorter',NS], a:1},
+ {tag:'l8', q:'In reinforcement learning, the discount factor γ controls:', opts:['How much future rewards count compared with immediate ones','The number of actions','The learning rate of a neural network',NS], a:0},
+ {tag:'l8', q:'RLHF stands for:', opts:['Reinforcement learning from human feedback','Recurrent layers for hidden features','Random linear hashing functions',NS], a:0}
+];
+Course.quiz(document.getElementById('quiz'), Q, {name:'d', hideFeedback:true, onDone:(r)=>{
+  const res = document.getElementById('result'); res.hidden = false;
+  res.innerHTML = '<h2>Your personalised path</h2><div class="table-wrap"><table><thead><tr><th>Lecture</th><th>Diagnostic</th><th>Your path</th></tr></thead><tbody></tbody></table></div>';
+  const tb = res.querySelector('tbody');
+  COURSE.lessons.forEach(l=>{
+    const t = r.byTag[l.id] || {c:0,n:2}; const path = t.c === t.n ? 'review' : 'core'; Course.s.path[l.id] = path;
+    const tr = document.createElement('tr'); tr.innerHTML = '<td></td><td class="num"></td><td><span class="pill"></span></td>';
+    tr.children[0].textContent = l.title; tr.children[1].textContent = t.c + ' / ' + t.n; const pl = tr.querySelector('.pill'); pl.classList.add(path); pl.textContent = path === 'core' ? 'Core: study in full' : 'Quick review';
+    tb.appendChild(tr);
+  });
+  const tail = document.createElement('div');
+  tail.innerHTML = (Course.s.role ? '' : '<p class="callout warn">Tip: choose your role above so lectures can show examples for you.</p>') + '<p>Quick-review lectures tell you which labs and problems to do, so you can move faster. You can still study everything in full.</p><p class="actions"><a class="btn" href="index.html">See my path</a> <a class="btn ghost" href="lecture-1.html">Start Lecture 1</a></p>';
+  res.appendChild(tail); Course.markDone('diagnostic'); res.scrollIntoView({behavior:'smooth'});
+}});
+</script>
+</body></html>

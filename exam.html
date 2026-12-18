@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A free, university-level, self-paced interactive course on the foundations of artificial intelligence: concepts, mathematics, how it works, and expert applications.">
+<title>Final exam: Foundations of Artificial Intelligence</title>
+<meta name="claude:search" content="A free, self-paced, university-level course on the foundations of artificial intelligence, with eight lectures from agents and search to neural networks, Transformers and reinforcement learning. Learners read concepts, typeset maths and applications, run interactive labs with live charts, and solve problem sets. Styled like a school workshop poster in putty, blue, red and yellow.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@700&family=Karla:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="assets/vendor/katex/katex.min.css" onload="this.rel='stylesheet'">
+<script defer src="assets/vendor/katex/katex.min.js"></script>
+<script defer src="assets/vendor/katex/auto-render.min.js"></script>
+<link rel="stylesheet" href="assets/css/style.css"></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><div class="crumb"><a href="index.html">Foundations of Artificial Intelligence</a> <span class="muted">/</span> Final exam</div><nav class="topnav" aria-label="Course"><a href="syllabus.html">Syllabus</a><a href="glossary.html">Glossary</a></nav><div class="progressbar" aria-label="Course progress"><span></span></div><span data-pct class="muted"></span></div></header>
+<main id="main">
+<div class="wrap lecture">
+<div class="noprint">
+<h1>Final exam</h1>
+<p class="meta">About 40 minutes. Have a calculator ready.</p>
+<p class="lead">24 questions, three for each lecture. You get feedback after each answer. Score 80% (20 of 24) to earn your certificate. You can retake it as often as you like.</p>
+<div id="quiz"></div>
+<div id="result" class="card" hidden></div>
+</div>
+<div id="cert" hidden></div>
+</div>
+</main>
+<footer><div class="wrap"><p>Foundations of Artificial Intelligence, a self-paced university-level course by Prajindra. Content current as of December 2026. Original material, licensed CC BY 4.0.</p></div></footer>
+<script src="assets/js/core.js"></script><script src="assets/js/viz.js"></script><script src="assets/js/course.js"></script>
+<script>
+Course.init(COURSE);
+const Q = [
+ {tag:'l1', q:'A warehouse robot sees only the shelf in front of it, shares the floor with other robots, and its actions sometimes fail. Its environment is best described as:', opts:['Fully observable, single-agent, deterministic','Partially observable, multi-agent, stochastic','Fully observable, multi-agent, deterministic'], a:1, why:'Limited view (partial), other robots (multi-agent) and unreliable actions (stochastic).'},
+ {tag:'l1', q:'Action A gives utility 100 with probability 0.4, else 0. Action B gives 50 for certain. A rational expected-utility maximiser chooses:', opts:['A, expected utility 40','B, expected utility 50','Either; they are equal'], a:1, why:'E[A] = 0.4 × 100 = 40 < 50 = E[B].'},
+ {tag:'l1', q:'Which year and event gave the field the name "artificial intelligence"?', opts:['1950, Turing\'s paper','1956, the Dartmouth workshop','2012, AlexNet'], a:1, why:'The 1956 Dartmouth summer workshop, proposed in 1955 by McCarthy and colleagues.'},
+ {tag:'l2', q:'A full search tree has branching factor 2 and depth 3. How many nodes does it contain, including the root?', opts:['8','15','6'], a:1, why:'1 + 2 + 4 + 8 = 15.'},
+ {tag:'l2', q:'Why is the straight-line distance an admissible heuristic for road routing?', opts:['It never overestimates the real driving distance','It is always exactly the real distance','It is fast to compute'], a:0, why:'No road route can be shorter than the straight line, so it never overestimates.'},
+ {tag:'l2', q:'Compared with plain minimax, alpha-beta pruning:', opts:['Finds a better move','Finds the same move while examining fewer nodes','Only works with one player'], a:1, why:'It skips branches that cannot affect the decision.'},
+ {tag:'l3', q:'Prevalence 2%, sensitivity 90%, false-positive rate 10%. Roughly what is P(disease | positive)?', opts:['About 90%','About 16%','About 2%'], a:1, why:'0.018 / (0.018 + 0.098) ≈ 0.155.'},
+ {tag:'l3', q:'You start with Beta(2, 2) for a coin and see 6 heads and 2 tails. The posterior mean is:', opts:['0.67','0.75','0.5'], a:0, why:'Beta(8, 4), mean 8/12 ≈ 0.67.'},
+ {tag:'l3', q:'In a Bayesian network, observing an effect with two possible causes, then confirming one cause, lowers belief in the other. This is called:', opts:['Explaining away','Overfitting','Backpropagation'], a:0, why:'Explaining away: one cause accounts for the evidence, so the other becomes less likely.'},
+ {tag:'l4', q:'Predictions are 3 and 5; true values are 4 and 7. What is the mean squared error?', opts:['1.5','2.5','3'], a:1, why:'Errors −1 and −2; squares 1 and 4; mean 2.5.'},
+ {tag:'l4', q:'Training loss keeps falling while validation loss starts rising. The best action is:', opts:['Train longer','Stop or regularise: the model has started to overfit','Use the test set to tune'], a:1, why:'Rising validation loss is the classic sign of overfitting.'},
+ {tag:'l4', q:'k-means alternates between which two steps?', opts:['Assign points to the nearest centre; move centres to the mean of their points','Forward pass; backward pass','Expand the frontier; test the goal'], a:0, why:'Assign, then update, until nothing changes.'},
+ {tag:'l5', q:'A model has TP = 30, FP = 30, FN = 10. What are precision and recall?', opts:['Precision 0.5, recall 0.75','Precision 0.75, recall 0.5','Both 0.6'], a:0, why:'Precision 30/60 = 0.5; recall 30/40 = 0.75.'},
+ {tag:'l5', q:'A set with an even 50:50 split of two classes has an entropy of:', opts:['0 bits','1 bit','2 bits'], a:1, why:'H = −0.5 log₂ 0.5 × 2 = 1 bit.'},
+ {tag:'l5', q:'For a fraud model where only 0.2% of transactions are fraud, which is the least useful headline metric?', opts:['Accuracy','Recall','Precision'], a:0, why:'A model that flags nothing is 99.8% accurate, so accuracy hides failure.'},
+ {tag:'l6', q:'A neuron has inputs (1, 2), weights (0.5, −1) and bias 1. With ReLU, its output is:', opts:['0','−0.5','1.5'], a:0, why:'z = 0.5 − 2 + 1 = −0.5; ReLU(−0.5) = 0.'},
+ {tag:'l6', q:'Why did ReLU help train much deeper networks than sigmoid?', opts:['Its slope is 1 for positive inputs, so gradients do not shrink layer after layer','It has no parameters','It outputs probabilities'], a:0, why:'Sigmoid slopes are at most 0.25, so gradients vanish through many layers.'},
+ {tag:'l6', q:'How many parameters does a 3×3 convolution with 1 input channel and 8 filters have?', opts:['80','72','9'], a:0, why:'(3 × 3 × 1 + 1) × 8 = 80.'},
+ {tag:'l7', q:'Why are attention scores divided by √d_k?', opts:['To keep dot products from growing with dimension and saturating the softmax','To make the model smaller','To remove the need for training'], a:0, why:'Large dot products make softmax too peaked, which hurts training.'},
+ {tag:'l7', q:'Two logits are equal. At temperature T = 0.5, their probabilities are:', opts:['Still equal','The first is twice the second','Both zero'], a:0, why:'Dividing equal logits by T keeps them equal, so softmax gives each 0.5.'},
+ {tag:'l7', q:'A chat model confidently cites a paper that does not exist. This is called:', opts:['Hallucination','Overfitting','Explaining away'], a:0, why:'Fluent but false output: the model generates probable text, not verified facts.'},
+ {tag:'l8', q:'With γ = 0.5, rewards of 4 now and 4 on the next step give a return of:', opts:['8','6','4'], a:1, why:'4 + 0.5 × 4 = 6.'},
+ {tag:'l8', q:'Q(s, a) = 0, α = 0.1, r = 10, γ = 0.9 and max Q(s′, a′) = 0. After one Q-learning update Q(s, a) is:', opts:['1','10','0.9'], a:0, why:'0 + 0.1 × (10 + 0 − 0) = 1.'},
+ {tag:'l8', q:'A team must learn which of three discount offers works best while still earning revenue. The best-fitting technique is:', opts:['A multi-armed bandit with exploration','A* search','k-means clustering'], a:0, why:'It is an explore-and-exploit problem.'}
+];
+Course.quiz(document.getElementById('quiz'), Q, {name:'fx', onDone:(r)=>{
+  const pct = Math.round(100*r.correct/r.total), pass = pct >= 80;
+  const res = document.getElementById('result'); res.hidden = false;
+  res.innerHTML = '<h2></h2><div class="table-wrap"><table><thead><tr><th>Lecture</th><th>Score</th><th></th></tr></thead><tbody></tbody></table></div>';
+  res.querySelector('h2').textContent = (pass ? 'You passed: ' : 'Your score: ') + r.correct + ' of ' + r.total + ' (' + pct + '%)';
+  const tb = res.querySelector('tbody');
+  COURSE.lessons.forEach(l=>{ const t = r.byTag[l.id]; const ok = t.c === t.n; const tr = document.createElement('tr'); tr.innerHTML = '<td></td><td class="num"></td><td></td>'; tr.children[0].textContent = l.title; tr.children[1].textContent = t.c + ' / ' + t.n;
+    if(ok) tr.children[2].innerHTML = '<span class="pill done">Strong</span>'; else { const a = document.createElement('a'); a.href = l.href; a.textContent = 'Revisit this lecture'; tr.children[2].appendChild(a); } tb.appendChild(tr); });
+  const tail = document.createElement('div');
+  if(pass){ tail.innerHTML = '<h3>Get your certificate</h3><p><label for="nm">Your name as it should appear</label></p><p class="actions"><input type="text" id="nm" autocomplete="name"> <button class="btn" id="mk">Create certificate</button></p>'; }
+  else { tail.innerHTML = '<p>You need 80% to pass. Revisit the lectures flagged above, then <a href="exam.html">retake the exam</a>.</p>'; }
+  res.appendChild(tail); res.scrollIntoView({behavior:'smooth'});
+  if(pass){ Course.markDone('assessment'); Course.s.score = pct; Course.save();
+    document.getElementById('mk').addEventListener('click', ()=>{
+      const name = document.getElementById('nm').value.trim(); if(!name) return;
+      const c = document.getElementById('cert'); c.hidden = false;
+      c.innerHTML = '<div class="cert"><p class="meta">Certificate of completion</p><p>This certifies that</p><h1 id="cn"></h1><p>has completed the self-paced university-level course</p><h2>Foundations of Artificial Intelligence</h2><p class="muted">Intelligent agents, search, probabilistic reasoning, machine learning, neural networks, Transformers and reinforcement learning</p><p>Final exam score <strong id="cs"></strong>. Date <strong id="cd"></strong>.</p></div><p class="actions noprint"><button class="btn" id="pr">Print or save as PDF</button></p>';
+      c.querySelector('#cn').textContent = name; c.querySelector('#cs').textContent = pct + '%';
+      c.querySelector('#cd').textContent = new Date().toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'});
+      c.querySelector('#pr').addEventListener('click', ()=>{ try{ window.print(); }catch(e){} });
+      c.scrollIntoView({behavior:'smooth'});
+    });
+  }
+}});
+</script>
+</body></html>
