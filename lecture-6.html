@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A free, university-level, self-paced interactive course on the foundations of artificial intelligence: concepts, mathematics, how it works, and expert applications.">
+<title>Lecture 6: Neural networks and deep learning. Foundations of Artificial Intelligence</title>
+<meta name="claude:search" content="A free, self-paced, university-level course on the foundations of artificial intelligence, with eight lectures from agents and search to neural networks, Transformers and reinforcement learning. Learners read concepts, typeset maths and applications, run interactive labs with live charts, and solve problem sets. Styled like a school workshop poster in putty, blue, red and yellow.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@700&family=Karla:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="assets/vendor/katex/katex.min.css" onload="this.rel='stylesheet'">
+<script defer src="assets/vendor/katex/katex.min.js"></script>
+<script defer src="assets/vendor/katex/auto-render.min.js"></script>
+<link rel="stylesheet" href="assets/css/style.css"></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><div class="crumb"><a href="index.html">Foundations of Artificial Intelligence</a> <span class="muted">/</span> Lecture 6</div><nav class="topnav" aria-label="Course"><a href="syllabus.html">Syllabus</a><a href="glossary.html">Glossary</a></nav><div class="progressbar" aria-label="Course progress"><span></span></div><span data-pct class="muted"></span></div></header>
+<main id="main">
+<div class="wrap lecture">
+<h1><span class="kicker code learn">L6</span> Neural networks and deep learning</h1>
+<p class="meta">Lecture 6 of 8, about 95 minutes. New term? See the <a href="glossary.html">glossary</a>.</p>
+<p><span id="path-badge" class="pill"></span></p>
+<div class="callout tip" id="review-box" hidden><strong>Quick review path.</strong> Train the network in Lab 3 on the circle and XOR data, try the convolution lab, then do the problem set.</div>
+
+<div class="objectives card">
+  <h2>By the end of this lecture you can</h2>
+  <ol>
+    <li>Compute the output of an artificial neuron and a layer of neurons.</li>
+    <li>Compare activation functions and explain the vanishing-gradient problem.</li>
+    <li>Explain backpropagation as the chain rule applied layer by layer.</li>
+    <li>Describe how convolution lets networks see patterns in images, and count a layer's parameters.</li>
+  </ol>
+</div>
+<nav class="toc" aria-label="In this lecture"><a href="#p1">1. Concepts</a><a href="#p2">2. Mathematics</a><a href="#p3">3. How it works</a><a href="#p4">4. Applications</a><a href="#ps">Problem set</a></nav>
+
+<h2>The hook</h2>
+<div class="card"><p>Logistic regression can only draw a straight boundary. Ask it to separate the inside of a circle from the outside, and it fails however long you train it. Stack a few of those simple units into layers, add a bend (a non-linear activation) between them, and the same training method can learn almost any shape. That one idea, scaled up with data and GPUs, is deep learning.</p></div>
+
+<section id="p1">
+<h2>Part 1. Concepts: from neuron to network</h2>
+<p>An <strong>artificial neuron</strong> multiplies each input by a weight, adds them up with a bias, and passes the total through an <strong>activation function</strong>. It is loosely inspired by biological neurons, which fire when their combined input is strong enough, but it is a mathematical tool, not a brain model.</p>
+<svg id="mlp" class="figure" viewBox="0 0 760 330" role="img" aria-label="A multi-layer network: three inputs, two hidden layers of four neurons, and two outputs"></svg>
+<div class="infogrid four">
+  <div class="card"><span class="code">Input</span><strong>Input layer</strong><p>The raw features: pixel brightness, word vectors, sensor readings.</p></div>
+  <div class="card"><span class="code">Hidden</span><strong>Hidden layers</strong><p>Each layer re-describes the data. Early layers find edges, later ones find parts and whole objects.</p></div>
+  <div class="card"><span class="code">Output</span><strong>Output layer</strong><p>Turns the final description into a prediction, such as class probabilities via softmax.</p></div>
+  <div class="card"><span class="code">Deep</span><strong>Why "deep"</strong><p>Many hidden layers. Depth lets networks build complex features out of simple ones.</p></div>
+</div>
+
+<h3>Architectures you will meet</h3>
+<div class="tabs-wrap" id="arch"><div class="tabs">
+  <span class="tab" data-tab="mlp">Multi-layer perceptron</span><span class="tab" data-tab="cnn">Convolutional network</span><span class="tab" data-tab="rnn">Recurrent network</span><span class="tab" data-tab="tr">Transformer</span>
+</div>
+<div class="card" data-panel="mlp"><p><strong>Fully connected layers.</strong> Every neuron connects to every neuron in the next layer. Good for tables of features; the starting point for everything else.</p></div>
+<div class="card" data-panel="cnn"><p><strong>Convolution and pooling.</strong> Small filters slide across an image and share their weights, so a pattern is detected wherever it appears. The workhorse of computer vision since 2012 (Lab 4).</p></div>
+<div class="card" data-panel="rnn"><p><strong>Loops through time.</strong> Processes a sequence one step at a time, carrying a memory. Long short-term memory (LSTM) networks powered speech and translation in the 2010s.</p></div>
+<div class="card" data-panel="tr"><p><strong>Attention.</strong> Every position looks at every other position at once. Now the standard architecture for language, and increasingly for images, audio and proteins (Lecture 7).</p></div>
+</div>
+</section>
+
+<section id="p2">
+<h2>Part 2. The mathematics</h2>
+<h3>One neuron, one layer</h3>
+$$z = \sum_{i=1}^{n} w_i x_i + b = \mathbf{w}\cdot\mathbf{x} + b \qquad a = \varphi(z)$$
+<p>A whole layer is a matrix multiplication followed by the activation, applied element by element:</p>
+$$\mathbf{a}^{(l)} = \varphi\big(W^{(l)}\mathbf{a}^{(l-1)} + \mathbf{b}^{(l)}\big)$$
+
+<h3>Activation functions</h3>
+$$\text{ReLU}(z) = \max(0, z) \qquad \tanh(z) = \frac{e^{z}-e^{-z}}{e^{z}+e^{-z}} \qquad \sigma'(z) = \sigma(z)\big(1-\sigma(z)\big)$$
+<p>Without a non-linear activation, stacked layers collapse into one linear map: \(W_2(W_1\mathbf{x}) = (W_2W_1)\mathbf{x}\). The sigmoid's slope is at most 0.25, so multiplying many of them shrinks gradients toward zero in deep networks, the <strong>vanishing-gradient problem</strong>. ReLU's slope is 1 for positive inputs, one reason it made very deep networks trainable.</p>
+
+<h3>Backpropagation is the chain rule</h3>
+<p>For one sigmoid neuron with squared-error loss \(L = \tfrac12(a-y)^2\):</p>
+$$\frac{\partial L}{\partial w_i} = \underbrace{\frac{\partial L}{\partial a}}_{a-y}\cdot\underbrace{\frac{\partial a}{\partial z}}_{a(1-a)}\cdot\underbrace{\frac{\partial z}{\partial w_i}}_{x_i}$$
+<p>In a deep network, the error signal \(\delta\) is passed backwards one layer at a time:</p>
+$$\delta^{(l)} = \big(W^{(l+1)}\big)^{\top}\delta^{(l+1)} \odot \varphi'\big(\mathbf{z}^{(l)}\big) \qquad \frac{\partial L}{\partial W^{(l)}} = \delta^{(l)}\big(\mathbf{a}^{(l-1)}\big)^{\top}$$
+<div class="plain card"><strong>In plain words.</strong> Run the input forward to get a prediction. Measure the error. Then walk backwards, asking each weight "how much did you contribute to this error?". Each answer reuses the one from the layer above, which is why backpropagation costs about the same as one forward pass. Then gradient descent (Lecture 4) nudges every weight.</div>
+
+<h3>Worked example</h3>
+<p>Input \(x = 1\), weight \(w = 0.5\), bias \(b = 0\), target \(y = 1\), sigmoid activation. Forward: \(z = 0.5\), \(a = \sigma(0.5) \approx 0.622\). Backward: \(\partial L/\partial w = (0.622 - 1)(0.622)(0.378)(1) \approx -0.089\). With \(\eta = 1\), \(w\) becomes \(0.589\), and the output moves toward the target.</p>
+
+<h3>Convolution</h3>
+<p>A convolutional layer slides a small kernel \(K\) over the image \(I\):</p>
+$$(I * K)(i, j) = \sum_{m}\sum_{n} I(i+m,\, j+n)\,K(m, n)$$
+<p>An \(N\times N\) input and a \(k\times k\) kernel, with stride 1 and no padding, give an output of size \((N-k+1)\times(N-k+1)\). A layer with \(C_{in}\) input channels and \(C_{out}\) filters has \((k\cdot k\cdot C_{in} + 1)\,C_{out}\) parameters, far fewer than a fully connected layer.</p>
+<p><strong>Universal approximation theorem:</strong> a network with one hidden layer and enough neurons can approximate any continuous function on a bounded region as closely as you like. It says such a network exists, not that training will find it or that it will be small.</p>
+</section>
+
+<section id="p3">
+<h2>Part 3. How it works</h2>
+<h3>Lab 1: inside a neuron</h3>
+<p>Line thickness shows the size of each weight; blue is positive, red is negative.</p>
+<div class="card tool">
+  <div class="grid g2">
+    <div><svg id="neuron" viewBox="0 0 460 280" role="img" aria-label="A neuron with three weighted inputs, a sum and an activation"></svg></div>
+    <div><div id="nr-sl"></div><div class="choice-row" id="nr-act"></div></div>
+  </div>
+  <div class="result" id="nr-r" aria-live="polite"></div>
+</div>
+
+<h3>Lab 2: activation functions and their slopes</h3>
+<div class="card tool">
+  <div class="choice-row" id="act-pick"></div>
+  <svg id="act" class="chart" role="img" aria-label="Activation function and its derivative"></svg>
+  <p class="legend"><span class="key s1"></span>Function <span class="key s2"></span>Slope (derivative)</p>
+  <div class="result" id="act-r" aria-live="polite"></div>
+</div>
+
+<h3>Lab 3: train a neural network in your browser</h3>
+<p>This is a real network with one hidden layer, trained by backpropagation as you watch. Pick a dataset and press Train. Try one hidden neuron on the circle: it cannot succeed, because a single neuron draws a straight line. Add neurons and it bends the boundary.</p>
+<div class="card tool">
+  <div class="choice-row" id="ds-pick"></div>
+  <div class="grid g2">
+    <canvas id="play" width="400" height="400" aria-label="Network decision boundary over the training data"></canvas>
+    <div><div id="nn-sl"></div><svg id="nn-loss" role="img" aria-label="Training loss over time"></svg></div>
+  </div>
+  <div class="actions"><button class="btn" id="nn-go">Train</button><button class="btn ghost" id="nn-reset">Reset weights</button></div>
+  <div class="result" id="nn-r" aria-live="polite"></div>
+</div>
+
+<h3>Lab 4: convolution, the way a network sees</h3>
+<p>Pick a kernel. Each output cell is the sum of the 3×3 patch under the kernel, multiplied cell by cell. Click an output cell to see which input cells it reads. Edge kernels light up where brightness changes.</p>
+<div class="card tool">
+  <div class="choice-row" id="k-pick"></div>
+  <div class="grid g3">
+    <div><h4>Input image, 8×8</h4><div class="matrixgrid" id="cv-in" style="--n:8"></div></div>
+    <div><h4>Kernel, 3×3</h4><div class="matrixgrid" id="cv-k" style="--n:3"></div></div>
+    <div><h4>Feature map, 6×6</h4><div class="matrixgrid" id="cv-out" style="--n:6"></div></div>
+  </div>
+  <div class="result" id="cv-r" aria-live="polite"></div>
+</div>
+<div data-role="engineer" class="callout role"><strong>For engineers:</strong> in practice you will use a framework such as PyTorch or JAX, which computes gradients automatically. Knowing backpropagation still matters for debugging: exploding or vanishing gradients, bad initialisation and dead ReLUs all show up in the maths above.</div>
+<div data-role="student" class="callout role"><strong>For students:</strong> in Lab 3, train XOR with two hidden neurons several times, pressing Reset between runs. Sometimes it gets stuck. Neural network training is not guaranteed to find the best solution; the loss surface has many valleys.</div>
+<div data-role="professional" class="callout role"><strong>For managers and policy professionals:</strong> deep networks learn their own features, which is why they are powerful and also why they are hard to explain. Explainability tools give approximate views; they are not a window into the true reasoning.</div>
+</section>
+
+<section id="p4">
+<h2>Part 4. Applications: from foundational to expert</h2>
+<ol class="ladder">
+  <li><span class="lvl">Foundational</span><div><strong>Reading handwritten digits</strong><p>Small convolutional networks read postcodes and cheques; LeCun's LeNet did this commercially in the 1990s. The MNIST digit dataset remains the "hello world" of deep learning.</p></div></li>
+  <li><span class="lvl">Intermediate</span><div><strong>Speech recognition and photo search</strong><p>Deep networks turned voice assistants and "find my photos of dogs" from research into everyday features during the 2010s.</p></div></li>
+  <li><span class="lvl">Advanced</span><div><strong>Medical imaging and driving perception</strong><p>Networks segment tumours in scans and detect pedestrians, lanes and signs from camera and lidar data in real time, with strict validation and monitoring.</p></div></li>
+  <li><span class="lvl">Expert</span><div><strong>Deep learning for science</strong><p>AlphaFold 2 predicts protein structures with accuracy close to experiments; its public database covers more than 200 million proteins. GraphCast (2023), a graph neural network, produced 10-day weather forecasts that beat a leading traditional system on most measured targets, in under a minute.</p></div></li>
+</ol>
+</section>
+
+<h2>Key facts to remember</h2>
+<div class="card table-wrap"><table>
+<tr><th>Topic</th><th>What to remember</th></tr>
+<tr><td><strong>Neuron</strong></td><td>\(a = \varphi(\mathbf{w}\cdot\mathbf{x} + b)\). A layer: \(\varphi(W\mathbf{a} + \mathbf{b})\).</td></tr>
+<tr><td><strong>Why non-linearity</strong></td><td>Without it, any stack of layers equals a single linear layer.</td></tr>
+<tr><td><strong>Activations</strong></td><td>ReLU \(=\max(0,z)\); sigmoid slope \(\sigma(1-\sigma)\le 0.25\) causes vanishing gradients in deep stacks.</td></tr>
+<tr><td><strong>Backpropagation</strong></td><td>The chain rule, applied from the output backwards; costs about one extra forward pass.</td></tr>
+<tr><td><strong>Convolution output size</strong></td><td>\(N - k + 1\) with stride 1 and no padding.</td></tr>
+<tr><td><strong>Parameter counts</strong></td><td>Dense: \(n_{in}n_{out} + n_{out}\). Convolution: \((k^2 C_{in} + 1)C_{out}\).</td></tr>
+<tr><td><strong>Universal approximation</strong></td><td>One wide hidden layer can approximate any continuous function; it does not promise easy training.</td></tr>
+</table></div>
+
+<section id="ps">
+<h2>Problem set 6</h2>
+<div id="ps6"></div>
+<h3>Concept check</h3>
+<div id="check"></div>
+</section>
+
+<h2>Key takeaways</h2>
+<div class="card"><ul class="takeaways">
+  <li>A neuron is a weighted sum plus an activation; layers of them learn their own features.</li>
+  <li>Non-linear activations make depth useful; ReLU eased the vanishing-gradient problem.</li>
+  <li>Backpropagation computes every gradient efficiently with the chain rule.</li>
+  <li>Convolutional networks share small filters across an image, which suits vision.</li>
+</ul></div>
+<h3>Further reading</h3>
+<ul>
+  <li><a href="https://www.deeplearningbook.org/" target="_blank" rel="noopener">Goodfellow, Bengio and Courville, Deep Learning (free online book)</a></li>
+  <li><a href="http://neuralnetworksanddeeplearning.com/" target="_blank" rel="noopener">Nielsen, Neural Networks and Deep Learning (free online book)</a></li>
+  <li><a href="https://doi.org/10.1038/s41586-021-03819-2" target="_blank" rel="noopener">Jumper and colleagues (2021). Highly accurate protein structure prediction with AlphaFold. Nature</a></li>
+</ul>
+<p class="noprint"><button class="btn" id="complete">Mark lecture complete</button></p>
+<div class="lesson-nav noprint" id="lesson-nav"></div>
+</div>
+</main>
+<footer><div class="wrap"><p>Foundations of Artificial Intelligence, a self-paced university-level course by Prajindra. Content current as of December 2026. Original material, licensed CC BY 4.0.</p></div></footer>
+<script src="assets/js/core.js"></script><script src="assets/js/viz.js"></script><script src="assets/js/course.js"></script>
+<script>
+Course.init(COURSE); Course.lecture('l6');
+Course.tabs(document.getElementById('arch'));
+const ACT = {
+  'Sigmoid': [z=>1/(1+Math.exp(-z)), z=>{ const s = 1/(1+Math.exp(-z)); return s*(1-s); }],
+  'Tanh': [z=>Math.tanh(z), z=>1-Math.tanh(z)**2],
+  'ReLU': [z=>Math.max(0,z), z=>z>0?1:0],
+  'Leaky ReLU': [z=>z>0?z:0.1*z, z=>z>0?1:0.1],
+  'GELU': [z=>0.5*z*(1+Math.tanh(0.7978845608*(z+0.044715*z**3))), z=>{ const h = 1e-4, g = x=>0.5*x*(1+Math.tanh(0.7978845608*(x+0.044715*x**3))); return (g(z+h)-g(z-h))/(2*h); }]
+};
+
+/* Network diagram */
+(function(){
+  const L = [[3,'Inputs'],[4,'Hidden 1'],[4,'Hidden 2'],[2,'Outputs']]; const X = [90, 290, 490, 680];
+  const pos = L.map(([n],l)=>Array.from({length:n},(_,i)=>[X[l], 165 + (i-(n-1)/2)*62]));
+  let s = '';
+  for(let l=0;l<3;l++) pos[l].forEach(a=>pos[l+1].forEach(b=>{ s += '<line class="edge" stroke-width="1" x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" opacity=".5"/>'; }));
+  pos.forEach((col,l)=>{ col.forEach(([x,y])=>{ s += '<circle class="node'+(l===0?'':l===3?' n-g':' n-e')+'" cx="'+x+'" cy="'+y+'" r="19"/>'; }); s += Viz.text(X[l], 316, L[l][1], 'label', 'middle'); });
+  s += Viz.text(X[0], 30, 'x', 'label big', 'middle') + Viz.text(390, 30, 'features learned layer by layer', 'label', 'middle') + Viz.text(X[3], 30, 'ŷ', 'label big', 'middle');
+  document.getElementById('mlp').innerHTML = s;
+})();
+
+/* Lab 1: neuron */
+(function(){
+  const st = {x:[1,0.5,-1], w:[0.8,-0.6,0.3], b:0.1, act:'ReLU'};
+  const wrap = document.getElementById('nr-sl');
+  [0,1,2].forEach(i=>{ Viz.slider(wrap, 'Input x' + (i+1), -2, 2, 0.1, st.x[i], v=>v.toFixed(1), v=>{ st.x[i] = v; draw(); }); Viz.slider(wrap, 'Weight w' + (i+1), -2, 2, 0.1, st.w[i], v=>v.toFixed(1), v=>{ st.w[i] = v; draw(); }); });
+  Viz.slider(wrap, 'Bias b', -2, 2, 0.1, st.b, v=>v.toFixed(1), v=>{ st.b = v; draw(); });
+  const ap = document.getElementById('nr-act');
+  Object.keys(ACT).forEach(k=>{ const b = document.createElement('button'); b.className = 'btn small ' + (k===st.act?'':'ghost'); b.textContent = k; b.addEventListener('click', ()=>{ st.act = k; ap.querySelectorAll('button').forEach(x=>x.classList.toggle('ghost', x!==b)); draw(); }); ap.appendChild(b); });
+  function draw(){
+    const z = st.x.reduce((s,x,i)=>s+x*st.w[i],0)+st.b, a = ACT[st.act][0](z);
+    let s = '';
+    st.x.forEach((x,i)=>{ const y = 60+i*80; s += '<line class="edge" style="stroke:var(--series-'+(st.w[i]>=0?1:2)+')" stroke-width="'+(1+Math.abs(st.w[i])*4).toFixed(1)+'" x1="62" y1="'+y+'" x2="200" y2="140"/>' + '<circle class="node" cx="40" cy="'+y+'" r="22"/>' + Viz.text(40, y+5, x.toFixed(1), 'nodeval', 'middle') + Viz.text(120, y + (i===0?44:i===1?-8:-44) , 'w = ' + st.w[i].toFixed(1), 'label small', 'middle'); });
+    s += '<circle class="node on" cx="230" cy="140" r="34"/>' + Viz.text(230, 135, 'Σ + b', 'label', 'middle') + Viz.text(230, 155, 'z = ' + z.toFixed(2), 'label small', 'middle');
+    s += '<line class="flow" x1="264" y1="140" x2="314" y2="140"/><rect class="box" x="314" y="110" width="70" height="60"/>' + Viz.text(349, 146, 'φ', 'label big', 'middle');
+    s += '<line class="flow" x1="384" y1="140" x2="410" y2="140"/><circle class="node n-e" cx="432" cy="140" r="22"/>' + Viz.text(432, 145, a.toFixed(2), 'nodeval inv', 'middle');
+    document.getElementById('neuron').innerHTML = s;
+    document.getElementById('nr-r').textContent = 'z = ' + st.x.map((x,i)=>'(' + st.w[i].toFixed(1) + ')(' + x.toFixed(1) + ')').join(' + ') + ' + ' + st.b.toFixed(1) + ' = ' + z.toFixed(2) + '. Output a = ' + st.act + '(' + z.toFixed(2) + ') = ' + a.toFixed(3) + '.';
+  }
+  draw();
+})();
+
+/* Lab 2: activations */
+(function(){
+  const pick = document.getElementById('act-pick'); let cur = 'Sigmoid';
+  Object.keys(ACT).forEach(k=>{ const b = document.createElement('button'); b.className = 'btn small ' + (k===cur?'':'ghost'); b.textContent = k; b.addEventListener('click', ()=>{ cur = k; pick.querySelectorAll('button').forEach(x=>x.classList.toggle('ghost', x!==b)); draw(); }); pick.appendChild(b); });
+  const notes = {'Sigmoid':'Outputs between 0 and 1. Its slope never exceeds 0.25 and is nearly zero for large |z|, so gradients vanish in deep stacks.','Tanh':'Outputs between −1 and 1, centred on zero. Slope up to 1 but still vanishes for large |z|.','ReLU':'Zero for negative inputs, identity for positive. Slope 1 where active: simple, fast and the default in many networks. Neurons stuck at zero are called "dead".','Leaky ReLU':'Like ReLU but with a small slope (0.1 here) for negative inputs, so neurons never fully die.','GELU':'A smooth version of ReLU used in Transformers such as BERT and GPT models.'};
+  function draw(){
+    const F = Viz.frame({w:680, h:300, x:[-5,5], y:[-1.2,2.2], xt:[-4,-2,0,2,4], yt:[-1,0,1,2], xl:'z', yl:'value'});
+    Viz.mount(document.getElementById('act'), F, Viz.fn(F, ACT[cur][0], -5, 5, 300, 's1') + Viz.fn(F, ACT[cur][1], -5, 5, 300, 's2'));
+    document.getElementById('act-r').textContent = notes[cur];
+  }
+  draw();
+})();
+
+/* Lab 3: playground MLP */
+(function(){
+  const r0 = Viz.rng(3), DS = {};
+  const mk = f => { const r = Viz.rng(9), d = []; for(let i=0;i<220;i++){ const x = r()*2-1, y = r()*2-1; d.push([x,y,f(x,y)]); } return d; };
+  DS['Circle'] = mk((x,y)=>x*x+y*y < 0.4 ? 1 : 0);
+  DS['XOR'] = mk((x,y)=>x*y > 0 ? 1 : 0);
+  DS['Two lines'] = mk((x,y)=>y > 0.6*x - 0.1 ? 1 : 0);
+  DS['Spiral'] = (function(){ const r = Viz.rng(4), d = []; for(let c=0;c<2;c++) for(let i=0;i<110;i++){ const t = i/110*3.2, rad = t/3.4; const a = t*2.1 + c*Math.PI; d.push([rad*Math.cos(a)+Viz.gauss(r)*0.03, rad*Math.sin(a)+Viz.gauss(r)*0.03, c]); } return d; })();
+  let ds = 'Circle', H = 4, eta = 0.3, net, running = false, losses = [], epoch = 0, raf = null;
+  const rnd = Viz.rng(17);
+  const init = ()=>{ net = {W1:Array.from({length:H},()=>[(rnd()-0.5)*2,(rnd()-0.5)*2]), b1:Array.from({length:H},()=>(rnd()-0.5)*0.2), W2:Array.from({length:H},()=>(rnd()-0.5)*2), b2:0}; losses = []; epoch = 0; };
+  const fwd = (x,y)=>{ const h = net.W1.map((w,j)=>Math.tanh(w[0]*x+w[1]*y+net.b1[j])); const z = h.reduce((s,v,j)=>s+v*net.W2[j], net.b2); return [h, 1/(1+Math.exp(-z))]; };
+  function trainEpoch(){
+    const D = DS[ds], gW1 = net.W1.map(()=>[0,0]), gb1 = new Array(H).fill(0), gW2 = new Array(H).fill(0); let gb2 = 0, L = 0;
+    D.forEach(([x,y,t])=>{ const [h,p] = fwd(x,y); L += -(t*Math.log(p+1e-9)+(1-t)*Math.log(1-p+1e-9)); const d2 = p - t; gb2 += d2;
+      h.forEach((hv,j)=>{ gW2[j] += d2*hv; const d1 = d2*net.W2[j]*(1-hv*hv); gW1[j][0] += d1*x; gW1[j][1] += d1*y; gb1[j] += d1; }); });
+    const n = D.length; net.W2 = net.W2.map((w,j)=>w-eta*gW2[j]/n*4); net.b2 -= eta*gb2/n*4;
+    net.W1 = net.W1.map((w,j)=>[w[0]-eta*gW1[j][0]/n*4, w[1]-eta*gW1[j][1]/n*4]); net.b1 = net.b1.map((b,j)=>b-eta*gb1[j]/n*4);
+    return L/n;
+  }
+  const cv = document.getElementById('play'), ctx = cv.getContext('2d');
+  function draw(){
+    const c0 = Course.token('--series-1'), c1 = Course.token('--series-2'), ink = Course.token('--color-ink'), paper = Course.token('--color-paper-3');
+    ctx.globalAlpha = 1; ctx.fillStyle = paper; ctx.fillRect(0,0,400,400); const S = 8;
+    for(let i=0;i<400;i+=S) for(let j=0;j<400;j+=S){ const p = fwd((i+S/2)/200-1, 1-(j+S/2)/200)[1]; ctx.fillStyle = p>0.5?c1:c0; ctx.globalAlpha = Math.abs(p-0.5)*0.55; ctx.fillRect(i,j,S,S); }
+    ctx.globalAlpha = 1; ctx.strokeStyle = ink; ctx.lineWidth = 1;
+    DS[ds].forEach(([x,y,t])=>{ ctx.fillStyle = t?c1:c0; ctx.beginPath(); ctx.arc((x+1)*200, (1-y)*200, 4, 0, 7); ctx.fill(); ctx.stroke(); });
+    const lm = Math.max(0.8, ...losses.slice(0,3));
+    const F = Viz.frame({w:420, h:240, x:[0, Math.max(200, losses.length*4)], y:[0, lm], xt:[0, Math.max(200, losses.length*4)], yt:[0, +(lm/2).toFixed(2), +lm.toFixed(2)], xl:'Training epochs', yl:'Cross-entropy loss'});
+    Viz.mount(document.getElementById('nn-loss'), F, losses.length > 1 ? Viz.path(F, losses.map((v,i)=>[i*4, v]), 's1') : '');
+    const acc = DS[ds].filter(([x,y,t])=>(fwd(x,y)[1]>0.5?1:0)===t).length/DS[ds].length;
+    document.getElementById('nn-r').textContent = 'Epoch ' + epoch + '. Loss ' + (losses.length ? losses[losses.length-1].toFixed(3) : 'not trained yet') + '. Training accuracy ' + (acc*100).toFixed(1) + '%. Hidden neurons: ' + H + '.';
+  }
+  function loop(){ if(!running) return; for(let i=0;i<8;i++){ const l = trainEpoch(); epoch++; if(epoch % 4 === 0) losses.push(l); } draw(); if(epoch >= 3000){ stop(); return; } raf = requestAnimationFrame(loop); }
+  const btn = document.getElementById('nn-go');
+  const stop = ()=>{ running = false; btn.textContent = 'Train'; cancelAnimationFrame(raf); };
+  btn.addEventListener('click', ()=>{ if(running){ stop(); return; } running = true; btn.textContent = 'Pause'; loop(); });
+  document.getElementById('nn-reset').addEventListener('click', ()=>{ stop(); init(); draw(); });
+  const pick = document.getElementById('ds-pick');
+  Object.keys(DS).forEach(k=>{ const b = document.createElement('button'); b.className = 'btn small ' + (k===ds?'':'ghost'); b.textContent = k; b.addEventListener('click', ()=>{ ds = k; pick.querySelectorAll('button').forEach(x=>x.classList.toggle('ghost', x!==b)); stop(); init(); draw(); }); pick.appendChild(b); });
+  const wrap = document.getElementById('nn-sl');
+  Viz.slider(wrap, 'Hidden neurons', 1, 8, 1, H, null, v=>{ H = v; stop(); init(); draw(); });
+  Viz.slider(wrap, 'Learning rate', 0.05, 1, 0.05, eta, v=>v.toFixed(2), v=>{ eta = v; });
+  init(); draw();
+})();
+
+/* Lab 4: convolution */
+(function(){
+  const IMG = [
+    [0,0,0,0,0,0,0,0],[0,9,9,9,9,9,9,0],[0,0,0,0,0,9,9,0],[0,0,0,0,9,9,0,0],[0,0,0,9,9,0,0,0],[0,0,0,9,9,0,0,0],[0,0,9,9,0,0,0,0],[0,0,0,0,0,0,0,0]];
+  const K = {'Vertical edges':[[1,0,-1],[1,0,-1],[1,0,-1]], 'Horizontal edges':[[1,1,1],[0,0,0],[-1,-1,-1]], 'Blur':[[1,1,1],[1,1,1],[1,1,1]].map(r=>r.map(v=>+(v/9).toFixed(2))), 'Sharpen':[[0,-1,0],[-1,5,-1],[0,-1,0]]};
+  let cur = 'Vertical edges', sel = [0,0];
+  const conv = k => Array.from({length:6},(_,i)=>Array.from({length:6},(_,j)=>{ let s = 0; for(let m=0;m<3;m++) for(let n=0;n<3;n++) s += IMG[i+m][j+n]*k[m][n]; return s; }));
+  const shade = (el, v, max) => { const t = Math.max(-1, Math.min(1, v/max)); const a = Math.abs(t), pc = Math.round(a < 0.5 ? a*60 : 65 + (a-0.5)*60); el.style.background = t >= 0 ? 'color-mix(in oklch, var(--color-ink) ' + pc + '%, var(--color-paper-3))' : 'color-mix(in oklch, var(--series-2) ' + pc + '%, var(--color-paper-3))'; el.style.color = a >= 0.5 ? 'var(--color-paper)' : 'var(--color-ink)'; };
+  function draw(){
+    const k = K[cur], out = conv(k), max = Math.max(1, ...out.flat().map(Math.abs));
+    const gi = document.getElementById('cv-in'); gi.innerHTML = '';
+    IMG.forEach((row,i)=>row.forEach((v,j)=>{ const c = document.createElement('span'); c.textContent = v; shade(c, v, 9); if(i>=sel[0]&&i<sel[0]+3&&j>=sel[1]&&j<sel[1]+3) c.style.outline = '3px solid var(--color-accent)'; c.style.outlineOffset = '-3px'; gi.appendChild(c); }));
+    const gk = document.getElementById('cv-k'); gk.innerHTML = ''; k.flat().forEach(v=>{ const c = document.createElement('span'); c.textContent = v; gk.appendChild(c); });
+    const go = document.getElementById('cv-out'); go.innerHTML = '';
+    out.forEach((row,i)=>row.forEach((v,j)=>{ const c = document.createElement('span'); c.textContent = Math.round(v*10)/10; c.tabIndex = 0; c.setAttribute('role','button'); shade(c, Math.abs(v), max); if(i===sel[0]&&j===sel[1]){ c.style.outline = '3px solid var(--color-accent)'; c.style.outlineOffset = '-3px'; }
+      const pickCell = ()=>{ sel = [i,j]; draw(); }; c.addEventListener('click', pickCell); c.addEventListener('keydown', e=>{ if(e.key==='Enter') pickCell(); }); go.appendChild(c); }));
+    const terms = []; for(let m=0;m<3;m++) for(let n=0;n<3;n++) if(k[m][n] && IMG[sel[0]+m][sel[1]+n]) terms.push(IMG[sel[0]+m][sel[1]+n] + '×' + k[m][n]);
+    document.getElementById('cv-r').textContent = 'Output cell (' + (sel[0]+1) + ', ' + (sel[1]+1) + ') = ' + (terms.length ? terms.join(' + ') : '0') + ' = ' + (Math.round(out[sel[0]][sel[1]]*100)/100) + '. Shading shows the size of each response.';
+  }
+  const pick = document.getElementById('k-pick');
+  Object.keys(K).forEach(k=>{ const b = document.createElement('button'); b.className = 'btn small ' + (k===cur?'':'ghost'); b.textContent = k; b.addEventListener('click', ()=>{ cur = k; pick.querySelectorAll('button').forEach(x=>x.classList.toggle('ghost', x!==b)); draw(); }); pick.appendChild(b); });
+  draw();
+})();
+
+Course.numeric(document.getElementById('ps6'), [
+ {q:'A neuron has inputs \\(\\mathbf{x} = (2, 1)\\), weights \\(\\mathbf{w} = (0.5, 0.3)\\) and bias \\(b = -0.2\\). What is its output with a ReLU activation?', ans:1.1, tol:0.002, sol:'<p>\\(z = 0.5(2) + 0.3(1) - 0.2 = 1.1\\). \\(\\text{ReLU}(1.1) = 1.1\\).</p>'},
+ {q:'Same neuron, sigmoid activation instead. What is the output? Three decimal places.', ans:0.750, tol:0.002, sol:'<p>\\(\\sigma(1.1) = 1/(1+e^{-1.1}) \\approx 0.750\\).</p>'},
+ {q:'A sigmoid neuron outputs \\(a = 0.75\\). What is the slope \\(\\partial a/\\partial z\\)? Four decimal places.', ans:0.1875, tol:0.0005, sol:'<p>\\(\\sigma\'(z) = a(1-a) = 0.75 \\times 0.25 = 0.1875\\).</p>'},
+ {q:'How many parameters (weights and biases) does a fully connected layer from 784 inputs to 128 neurons have?', ans:100480, tol:0.5, sol:'<p>\\(784 \\times 128 + 128 = 100{,}352 + 128 = 100{,}480\\).</p>'},
+ {q:'A convolutional layer has 16 filters of size 3×3 over 3 input channels (a colour image). How many parameters does it have?', ans:448, tol:0.5, sol:'<p>\\((3\\times3\\times3 + 1) \\times 16 = 28 \\times 16 = 448\\). Compare with the dense layer above.</p>'},
+ {q:'A 32×32 image is convolved with a 5×5 kernel, stride 1, no padding. What is the width of the output?', ans:28, tol:0.01, sol:'<p>\\(N - k + 1 = 32 - 5 + 1 = 28\\).</p>'}
+], 'l6');
+
+Course.quiz(document.getElementById('check'), [
+ {q:'Why do neural networks need non-linear activation functions?', opts:['To make training faster','Without them, stacked layers are equivalent to a single linear layer','To reduce the number of parameters'], a:1, why:'A composition of linear maps is linear, so depth would add nothing.'},
+ {q:'What does backpropagation compute?', opts:['The gradient of the loss with respect to every weight, using the chain rule','The best network architecture','The training data labels'], a:0, why:'Backpropagation applies the chain rule backwards through the layers; gradient descent then uses those gradients.'},
+ {q:'Why are convolutional networks well suited to images?', opts:['They ignore the position of pixels entirely','Small shared filters detect the same pattern anywhere, with few parameters','They need no training data'], a:1, why:'Weight sharing and local filters exploit the structure of images.'}
+], {name:'c6'});
+</script>
+</body></html>
