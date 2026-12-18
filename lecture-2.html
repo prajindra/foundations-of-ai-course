@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A free, university-level, self-paced interactive course on the foundations of artificial intelligence: concepts, mathematics, how it works, and expert applications.">
+<title>Lecture 2: Problem solving by search. Foundations of Artificial Intelligence</title>
+<meta name="claude:search" content="A free, self-paced, university-level course on the foundations of artificial intelligence, with eight lectures from agents and search to neural networks, Transformers and reinforcement learning. Learners read concepts, typeset maths and applications, run interactive labs with live charts, and solve problem sets. Styled like a school workshop poster in putty, blue, red and yellow.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@700&family=Karla:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="assets/vendor/katex/katex.min.css" onload="this.rel='stylesheet'">
+<script defer src="assets/vendor/katex/katex.min.js"></script>
+<script defer src="assets/vendor/katex/auto-render.min.js"></script>
+<link rel="stylesheet" href="assets/css/style.css"></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><div class="crumb"><a href="index.html">Foundations of Artificial Intelligence</a> <span class="muted">/</span> Lecture 2</div><nav class="topnav" aria-label="Course"><a href="syllabus.html">Syllabus</a><a href="glossary.html">Glossary</a></nav><div class="progressbar" aria-label="Course progress"><span></span></div><span data-pct class="muted"></span></div></header>
+<main id="main">
+<div class="wrap lecture">
+<h1><span class="kicker code reason">L2</span> Problem solving by search</h1>
+<p class="meta">Lecture 2 of 8, about 80 minutes. New term? See the <a href="glossary.html">glossary</a>.</p>
+<p><span id="path-badge" class="pill"></span></p>
+<div class="callout tip" id="review-box" hidden><strong>Quick review path.</strong> Run the pathfinding lab with all four algorithms, read the key facts, then do the problem set.</div>
+
+<div class="objectives card">
+  <h2>By the end of this lecture you can</h2>
+  <ol>
+    <li>Formulate a problem as a state space with actions, a goal test and path costs.</li>
+    <li>Compare breadth-first, depth-first, greedy and A* search on completeness, optimality, time and space.</li>
+    <li>Explain why an admissible heuristic makes A* optimal, and compute \(f(n) = g(n) + h(n)\).</li>
+    <li>Compute minimax values for a game tree and show where alpha-beta pruning saves work.</li>
+  </ol>
+</div>
+<nav class="toc" aria-label="In this lecture"><a href="#p1">1. Concepts</a><a href="#p2">2. Mathematics</a><a href="#p3">3. How it works</a><a href="#p4">4. Applications</a><a href="#ps">Problem set</a></nav>
+
+<h2>The hook</h2>
+<div class="card"><p>Your phone finds the fastest route across a city with millions of road segments in well under a second. It does not try every route: the number of possible routes is astronomically large. It searches cleverly, guided by a rough estimate of how far it still has to go. That estimate, a <strong>heuristic</strong>, is one of the oldest and most powerful ideas in AI.</p></div>
+
+<section id="p1">
+<h2>Part 1. Concepts: problems as state spaces</h2>
+<p>A search problem has six parts. Once a problem is written this way, the same algorithms solve route planning, puzzles, scheduling and games.</p>
+<div class="infogrid six">
+  <div class="card"><span class="code">S</span><strong>States</strong><p>Every situation the world can be in, such as "at junction 14".</p></div>
+  <div class="card"><span class="code">s₀</span><strong>Initial state</strong><p>Where the agent starts.</p></div>
+  <div class="card"><span class="code">A(s)</span><strong>Actions</strong><p>What can be done in state \(s\), such as "drive north".</p></div>
+  <div class="card"><span class="code">T(s, a)</span><strong>Transition model</strong><p>The state that results from doing \(a\) in \(s\).</p></div>
+  <div class="card"><span class="code">G</span><strong>Goal test</strong><p>Is this state a goal? For example "at the airport".</p></div>
+  <div class="card"><span class="code">c</span><strong>Path cost</strong><p>The sum of step costs, such as minutes or kilometres.</p></div>
+</div>
+
+<h3>From graph to search tree</h3>
+<p>Search expands states into a tree of possibilities. The <strong>frontier</strong> holds states discovered but not yet expanded. The only difference between algorithms is <em>which frontier node they expand next</em>.</p>
+<div class="grid g2 figure">
+  <svg id="tree" viewBox="0 0 460 300" role="img" aria-label="A search tree with root, frontier and expanded nodes, and the branching factor b and depth d marked"></svg>
+  <div class="card">
+    <h4>Reading the tree</h4>
+    <ul>
+      <li><strong>Branching factor \(b\)</strong>: how many children each node has.</li>
+      <li><strong>Depth \(d\)</strong>: how many steps to the shallowest goal.</li>
+      <li><strong>Expanded</strong> nodes have had their children generated.</li>
+      <li><strong>Frontier</strong> nodes wait in a queue. Breadth-first uses a first-in-first-out queue, depth-first a stack, A* a priority queue ordered by \(f(n)\).</li>
+    </ul>
+  </div>
+</div>
+
+<h3>The four algorithms at a glance</h3>
+<div class="card table-wrap"><table class="compare">
+<tr><th>Algorithm</th><th>Expands next</th><th>Complete?</th><th>Optimal?</th><th>Time</th><th>Memory</th></tr>
+<tr><td><strong>Breadth-first</strong></td><td>Shallowest node</td><td>Yes</td><td>Yes, if every step costs the same</td><td>\(O(b^d)\)</td><td>\(O(b^d)\)</td></tr>
+<tr><td><strong>Depth-first</strong></td><td>Deepest node</td><td>No, can loop or dive forever</td><td>No</td><td>\(O(b^m)\)</td><td>\(O(bm)\)</td></tr>
+<tr><td><strong>Greedy best-first</strong></td><td>Lowest \(h(n)\)</td><td>No, in general</td><td>No</td><td>\(O(b^m)\) worst case</td><td>\(O(b^m)\)</td></tr>
+<tr><td><strong>A*</strong></td><td>Lowest \(g(n)+h(n)\)</td><td>Yes</td><td>Yes, with an admissible \(h\)</td><td>Exponential worst case, often far better</td><td>Keeps all nodes</td></tr>
+</table></div>
+<p class="meta">\(m\) is the maximum depth of the tree. Uniform-cost search (Dijkstra's algorithm) expands the lowest path cost \(g(n)\) and is optimal for any non-negative step costs.</p>
+</section>
+
+<section id="p2">
+<h2>Part 2. The mathematics</h2>
+<h3>Why blind search explodes</h3>
+<p>With branching factor \(b\), a full tree to depth \(d\) contains</p>
+$$N(b,d) = 1 + b + b^2 + \dots + b^d = \frac{b^{d+1}-1}{b-1} \;=\; O(b^d)$$
+<p>Chess has roughly 35 legal moves per position. Looking ten moves ahead means about \(35^{10} \approx 2.8 \times 10^{15}\) positions. Try it.</p>
+<div class="card tool">
+  <div class="grid g2">
+    <div id="ex-sl"></div>
+    <div><svg id="ex" role="img" aria-label="Number of nodes against search depth on a logarithmic scale"></svg></div>
+  </div>
+  <div class="result" id="ex-r" aria-live="polite"></div>
+</div>
+
+<h3>A*: cost so far plus estimated cost to go</h3>
+$$f(n) = g(n) + h(n)$$
+<p>\(g(n)\) is the known cost from the start to node \(n\). \(h(n)\) is a <strong>heuristic</strong> estimate of the cost from \(n\) to the goal. A* always expands the frontier node with the lowest \(f\).</p>
+<p>A heuristic is <strong>admissible</strong> if it never overestimates: \(h(n) \le h^{*}(n)\), where \(h^{*}\) is the true cost. It is <strong>consistent</strong> if \(h(n) \le c(n, a, n') + h(n')\) for every step. With an admissible heuristic, A* tree search returns an optimal path; with a consistent one, so does graph search.</p>
+<p>On a grid where you can move up, down, left or right at cost 1, the <strong>Manhattan distance</strong> is admissible:</p>
+$$h(n) = |x_n - x_{goal}| + |y_n - y_{goal}|$$
+<div class="plain card"><strong>In plain words.</strong> A* is optimistic but never wildly so. Because \(h\) never promises less work than is really left, A* cannot stop at a worse path while a better one is still on the frontier. A better heuristic (closer to the true cost, still never above it) means fewer nodes expanded.</div>
+
+<h3>Games: minimax</h3>
+<p>In a two-player game, MAX picks moves to maximise the final score and MIN to minimise it. The minimax value of a state is</p>
+$$V(s) = \begin{cases} U(s) & \text{if } s \text{ is terminal}\\ \max_{a} V(T(s,a)) & \text{if MAX moves}\\ \min_{a} V(T(s,a)) & \text{if MIN moves}\end{cases}$$
+<p><strong>Alpha-beta pruning</strong> keeps two bounds, \(\alpha\) (the best MAX can already guarantee) and \(\beta\) (the best MIN can guarantee), and skips any branch that cannot change the decision. With good move ordering it roughly doubles the depth searchable in the same time.</p>
+</section>
+
+<section id="p3">
+<h2>Part 3. How it works: the pathfinding lab</h2>
+<p>Click or tap cells to draw walls. Choose an algorithm and press Run. Watch the explored region grow, then compare the number of nodes expanded and the path length.</p>
+<div class="card tool">
+  <div class="choice-row" id="algo"></div>
+  <div class="gridlab" id="grid" role="grid" aria-label="Pathfinding grid. Start at top left, goal at bottom right."></div>
+  <p class="legend"><span class="key cell-start"></span>Start <span class="key cell-goal"></span>Goal <span class="key cell-seen"></span>Expanded <span class="key cell-path"></span>Path <span class="key cell-wall"></span>Wall</p>
+  <div class="actions"><button class="btn" id="run">Run</button><button class="btn ghost" id="maze">Draw a sample maze</button><button class="btn ghost" id="clear">Clear walls</button></div>
+  <div class="result" id="run-r" aria-live="polite"></div>
+  <table class="runs" id="runs"><thead><tr><th>Algorithm</th><th>Nodes expanded</th><th>Path length</th></tr></thead><tbody></tbody></table>
+</div>
+<div data-role="engineer" class="callout role"><strong>For engineers:</strong> game studios and robotics teams rarely use plain A*. They precompute navigation meshes, use hierarchical search, or inflate the heuristic (weighted A*) to trade a little optimality for big speed gains.</div>
+<div data-role="student" class="callout role"><strong>For students:</strong> run all four algorithms on the same maze. Breadth-first and A* find paths of the same length, but A* expands far fewer cells. Depth-first usually finds a long, winding path.</div>
+<div data-role="professional" class="callout role"><strong>For managers and policy professionals:</strong> many "optimisation" products, from delivery routing to staff rostering, are search under the hood. Ask vendors what they optimise (the path cost) and what constraints they encode; those choices decide who carries the cost.</div>
+
+<h3>Minimax and alpha-beta, step by step</h3>
+<p>MAX moves at the root, MIN at the middle layer. Press Step to evaluate leaves from left to right. Turn pruning on to see which leaves never need to be looked at.</p>
+<div class="card tool">
+  <svg id="mm" viewBox="0 0 640 260" role="img" aria-label="A two-level game tree with nine leaf values"></svg>
+  <div class="actions"><button class="btn" id="mm-step">Step</button><button class="btn ghost" id="mm-reset">Reset</button><label class="check"><input type="checkbox" id="mm-ab"> Alpha-beta pruning</label></div>
+  <div class="result" id="mm-r" aria-live="polite"></div>
+</div>
+</section>
+
+<section id="p4">
+<h2>Part 4. Applications: from foundational to expert</h2>
+<ol class="ladder">
+  <li><span class="lvl">Foundational</span><div><strong>Puzzles and shortest routes</strong><p>Sliding-tile puzzles, mazes and sat-nav routes are textbook search problems. Dijkstra's algorithm and A* run inside most mapping software.</p></div></li>
+  <li><span class="lvl">Intermediate</span><div><strong>Logistics and game characters</strong><p>Vehicle routing, warehouse picking and characters moving through game worlds use A* variants with domain-specific heuristics.</p></div></li>
+  <li><span class="lvl">Advanced</span><div><strong>Chess engines</strong><p>Deep Blue beat Kasparov in 1997 using minimax with alpha-beta pruning on special hardware, evaluating around 200 million positions per second with a hand-crafted evaluation function.</p></div></li>
+  <li><span class="lvl">Expert</span><div><strong>Search guided by learning</strong><p>AlphaGo and AlphaZero replaced hand-crafted heuristics with neural networks that suggest promising moves and evaluate positions, then use Monte Carlo tree search to look ahead (Lecture 8). The same "learned heuristic plus search" pattern now powers robot motion planning, chip layout and reasoning in language models.</p></div></li>
+</ol>
+</section>
+
+<h2>Key facts to remember</h2>
+<div class="card table-wrap"><table>
+<tr><th>Topic</th><th>What to remember</th></tr>
+<tr><td><strong>Problem formulation</strong></td><td>States, initial state, actions, transition model, goal test, path cost.</td></tr>
+<tr><td><strong>Tree size</strong></td><td>\(1 + b + \dots + b^d = (b^{d+1}-1)/(b-1)\), which grows as \(O(b^d)\).</td></tr>
+<tr><td><strong>Breadth-first</strong></td><td>Complete and optimal for equal step costs, but memory grows as \(O(b^d)\).</td></tr>
+<tr><td><strong>Depth-first</strong></td><td>Memory only \(O(bm)\), but not complete or optimal.</td></tr>
+<tr><td><strong>A*</strong></td><td>Expands lowest \(f(n) = g(n) + h(n)\). Optimal if \(h\) is admissible (never overestimates).</td></tr>
+<tr><td><strong>Manhattan distance</strong></td><td>\(|x_1-x_2| + |y_1-y_2|\); admissible on 4-connected grids with unit costs.</td></tr>
+<tr><td><strong>Minimax and alpha-beta</strong></td><td>MAX takes the maximum, MIN the minimum. Alpha-beta gives the same answer while skipping branches that cannot matter.</td></tr>
+</table></div>
+
+<section id="ps">
+<h2>Problem set 2</h2>
+<div id="ps2"></div>
+<h3>Concept check</h3>
+<div id="check"></div>
+</section>
+
+<h2>Key takeaways</h2>
+<div class="card"><ul class="takeaways">
+  <li>Write the problem as a state space first; the algorithm choice follows.</li>
+  <li>Blind search grows exponentially with depth, which is why heuristics matter.</li>
+  <li>A* with an admissible heuristic is optimal and usually far more efficient than breadth-first search.</li>
+  <li>Games are search with an opponent: minimax gives the value, and alpha-beta makes it affordable.</li>
+</ul></div>
+<h3>Further reading</h3>
+<ul>
+  <li><a href="https://doi.org/10.1109/TSSC.1968.300136" target="_blank" rel="noopener">Hart, Nilsson and Raphael (1968). A Formal Basis for the Heuristic Determination of Minimum Cost Paths</a></li>
+  <li><a href="https://www.redblobgames.com/pathfinding/a-star/introduction.html" target="_blank" rel="noopener">Red Blob Games: an interactive introduction to A*</a></li>
+  <li><a href="https://aima.cs.berkeley.edu/" target="_blank" rel="noopener">Russell and Norvig, chapters on search and adversarial search</a></li>
+</ul>
+<p class="noprint"><button class="btn" id="complete">Mark lecture complete</button></p>
+<div class="lesson-nav noprint" id="lesson-nav"></div>
+</div>
+</main>
+<footer><div class="wrap"><p>Foundations of Artificial Intelligence, a self-paced university-level course by Prajindra. Content current as of December 2026. Original material, licensed CC BY 4.0.</p></div></footer>
+<script src="assets/js/core.js"></script><script src="assets/js/viz.js"></script><script src="assets/js/course.js"></script>
+<script>
+Course.init(COURSE); Course.lecture('l2');
+
+/* Search tree figure */
+(function(){
+  const N = [[230,30,'e'],[110,110,'e'],[230,110,'e'],[350,110,'f'],[60,200,'f'],[110,200,'f'],[160,200,'f'],[190,200,'e'],[230,200,'f'],[270,200,'f'],[205,270,'f'],[245,270,'g']];
+  const E = [[0,1],[0,2],[0,3],[1,4],[1,5],[1,6],[2,7],[2,8],[2,9],[7,10],[7,11]];
+  let s = '';
+  E.forEach(([a,b])=>{ s += '<line class="edge" x1="'+N[a][0]+'" y1="'+N[a][1]+'" x2="'+N[b][0]+'" y2="'+N[b][1]+'"/>'; });
+  N.forEach((n,i)=>{ s += '<circle class="node n-'+n[2]+'" cx="'+n[0]+'" cy="'+n[1]+'" r="15"/>'; });
+  s += Viz.text(230, 35, 's₀', 'label small', 'middle') + Viz.text(245, 275, 'G', 'label small', 'middle');
+  s += '<path class="guide" d="M395 30 L395 200"/>' + Viz.text(402, 120, 'depth d', 'label small');
+  s += Viz.text(110, 150, 'b = 3 children', 'label small', 'middle');
+  s += '<circle class="node n-e" cx="20" cy="250" r="7"/>' + Viz.text(32, 254, 'expanded', 'label small') + '<circle class="node n-f" cx="20" cy="276" r="7"/>' + Viz.text(32, 280, 'frontier', 'label small') + '<circle class="node n-g" cx="120" cy="276" r="7"/>' + Viz.text(132, 280, 'goal', 'label small');
+  document.getElementById('tree').innerHTML = s;
+})();
+
+/* Combinatorial explosion */
+(function(){
+  const st = {b:35, d:10}; const w = document.getElementById('ex-sl');
+  Viz.slider(w, 'Branching factor b', 2, 40, 1, st.b, null, v=>{st.b=v; draw();});
+  Viz.slider(w, 'Depth d', 1, 14, 1, st.d, null, v=>{st.d=v; draw();});
+  const sup = n => { const m = {'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','-':'⁻'}; return String(n).split('').map(c=>m[c]).join(''); };
+  const sci = v => v < 1e6 ? Math.round(v).toLocaleString() : (v / Math.pow(10, Math.floor(Math.log10(v)))).toFixed(1) + ' × 10' + sup(Math.floor(Math.log10(v)));
+  function draw(){
+    const F = Viz.frame({w:520, h:320, x:[0.5,14.5], y:[1,1e22], logy:true, xt:[1,2,4,6,8,10,12,14], yt:[1,1e5,1e10,1e15,1e20], yf:v=>v===1?'1':'10'+sup(Math.round(Math.log10(v))), xl:'Depth d', yl:'Nodes in the tree (log scale)'});
+    let s = '';
+    for(let d=1; d<=14; d++){ const n = (Math.pow(st.b, d+1)-1)/(st.b-1); const x = F.X(d), y = F.Y(Math.min(n, 1e22));
+      s += '<rect class="bar '+(d===st.d?'s1':'s-muted')+'" x="'+(x-11)+'" y="'+y.toFixed(1)+'" width="22" height="'+(F.Y(1)-y).toFixed(1)+'"/>'; }
+    s += '<line class="guide" x1="'+F.X(0.5)+'" x2="'+F.X(14.5)+'" y1="'+F.Y(8.64e13)+'" y2="'+F.Y(8.64e13)+'"/>' + Viz.text(F.X(0.7), F.Y(8.64e13)-6, 'one day at a billion nodes per second', 'label small');
+    Viz.mount(document.getElementById('ex'), F, s);
+    const n = (Math.pow(st.b, st.d+1)-1)/(st.b-1), secs = n/1e9;
+    const t = secs < 1 ? 'under a second' : secs < 3600 ? Math.round(secs) + ' seconds' : secs < 86400*365 ? (secs/86400).toFixed(1) + ' days' : sci(secs/(86400*365)) + ' years';
+    document.getElementById('ex-r').textContent = 'b = ' + st.b + ', d = ' + st.d + ': about ' + sci(n) + ' nodes. At a billion nodes per second that takes ' + t + '.';
+  }
+  draw();
+})();
+
+/* Pathfinding lab */
+(function(){
+  const W = 22, H = 13, start = [1,1], goal = [20,11];
+  const el = document.getElementById('grid'); el.style.setProperty('--cols', W);
+  let walls = new Set(), algo = 'astar', timer = null, running = false;
+  const key = (x,y)=>x+','+y, cells = {};
+  for(let y=0; y<H; y++) for(let x=0; x<W; x++){
+    const c = document.createElement('button'); c.type = 'button'; c.className = 'cell'; c.setAttribute('aria-label', 'cell ' + x + ', ' + y);
+    if(x===start[0]&&y===start[1]) c.classList.add('start'); if(x===goal[0]&&y===goal[1]) c.classList.add('goal');
+    c.addEventListener('click', ()=>{ if(running || c.classList.contains('start') || c.classList.contains('goal')) return; const k = key(x,y); walls.has(k) ? walls.delete(k) : walls.add(k); c.classList.toggle('wall'); clearRun(); });
+    cells[key(x,y)] = c; el.appendChild(c);
+  }
+  const AL = {bfs:'Breadth-first', dfs:'Depth-first', greedy:'Greedy best-first', astar:'A*'};
+  const ar = document.getElementById('algo');
+  Object.entries(AL).forEach(([k,v])=>{ const b = document.createElement('button'); b.className = 'btn small ' + (k===algo?'':'ghost'); b.textContent = v; b.dataset.k = k;
+    b.addEventListener('click', ()=>{ algo = k; ar.querySelectorAll('button').forEach(x=>x.classList.toggle('ghost', x.dataset.k!==k)); }); ar.appendChild(b); });
+  function clearRun(){ if(timer) clearInterval(timer); running = false; Object.values(cells).forEach(c=>c.classList.remove('seen','path','front')); }
+  const h = (x,y)=>Math.abs(x-goal[0])+Math.abs(y-goal[1]);
+  function search(){
+    const order = [], parent = {}, g = {}; const sk = key(...start);
+    let front = [[...start]]; g[sk] = 0; parent[sk] = null; const closed = new Set();
+    while(front.length){
+      let i = 0;
+      if(algo==='greedy' || algo==='astar'){ let best = Infinity; front.forEach((n,j)=>{ const f = (algo==='astar'?g[key(...n)]:0) + h(...n); if(f < best - 1e-9){ best = f; i = j; } }); }
+      else if(algo==='dfs') i = front.length - 1;
+      const [x,y] = front.splice(i,1)[0], k = key(x,y);
+      if(closed.has(k)) continue; closed.add(k); order.push(k);
+      if(x===goal[0] && y===goal[1]) break;
+      [[0,-1],[1,0],[0,1],[-1,0]].forEach(([dx,dy])=>{ const nx = x+dx, ny = y+dy, nk = key(nx,ny);
+        if(nx<0||ny<0||nx>=W||ny>=H||walls.has(nk)||closed.has(nk)) return;
+        const ng = g[k] + 1;
+        if(algo==='dfs'){ parent[nk] = k; g[nk] = ng; front.push([nx,ny]); return; }
+        if(g[nk] === undefined || ng < g[nk]){ g[nk] = ng; parent[nk] = k; if(!front.some(n=>n[0]===nx&&n[1]===ny)) front.push([nx,ny]); }
+      });
+    }
+    const path = []; let k = key(...goal); if(parent[k] !== undefined){ while(k){ path.unshift(k); k = parent[k]; } }
+    return {order, path};
+  }
+  document.getElementById('run').addEventListener('click', ()=>{
+    clearRun(); running = true; const {order, path} = search(); let i = 0;
+    const fast = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const finish = ()=>{ clearInterval(timer); running = false; path.forEach(k=>cells[k].classList.add('path'));
+      const r = document.getElementById('run-r');
+      r.textContent = path.length ? AL[algo] + ' expanded ' + order.length + ' cells and found a path of ' + (path.length-1) + ' steps.' : AL[algo] + ' expanded ' + order.length + ' cells and found no path: the goal is walled off.';
+      const tr = document.createElement('tr'); [AL[algo], order.length, path.length ? path.length-1 : 'none'].forEach(v=>{ const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+      document.querySelector('#runs tbody').prepend(tr); };
+    if(fast){ order.forEach(k=>cells[k].classList.add('seen')); finish(); return; }
+    timer = setInterval(()=>{ for(let s=0; s<3 && i<order.length; s++, i++) cells[order[i]].classList.add('seen'); if(i>=order.length) finish(); }, 16);
+  });
+  function maze(){
+    clearRun(); walls = new Set(); Object.values(cells).forEach(c=>c.classList.remove('wall'));
+    const add = (x,y)=>{ const k = key(x,y); if(cells[k] && !cells[k].classList.contains('start') && !cells[k].classList.contains('goal')){ walls.add(k); cells[k].classList.add('wall'); } };
+    for(let y=0; y<10; y++) add(5,y); for(let y=3; y<13; y++) add(10,y); for(let y=1; y<9; y++) add(15,y); for(let x=10; x<19; x++) add(x,9); add(19,9);
+    for(let x=2; x<5; x++) add(x,6);
+  }
+  document.getElementById('maze').addEventListener('click', maze);
+  document.getElementById('clear').addEventListener('click', ()=>{ clearRun(); walls = new Set(); Object.values(cells).forEach(c=>c.classList.remove('wall')); });
+  maze();
+})();
+
+/* Minimax and alpha-beta */
+(function(){
+  const LEAVES = [3,12,8, 2,4,6, 14,5,2];
+  const svg = document.getElementById('mm'); let step = 0, events = [];
+  const X = i => 40 + i*70, MX = j => X(j*3+1);
+  function plan(ab){
+    const ev = []; let alpha = -Infinity; const mins = [];
+    for(let j=0; j<3; j++){
+      let v = Infinity;
+      for(let k=0; k<3; k++){
+        const i = j*3+k;
+        if(ab && v <= alpha){ ev.push({t:'prune', i, j, msg:'MIN node '+(j+1)+' already has value at most '+v+', which is no better than the '+alpha+' MAX can already get. Leaves to the right are pruned.'}); for(let r=k; r<3; r++) ev.push({t:'pruned', i:j*3+r, silent:true}); break; }
+        v = Math.min(v, LEAVES[i]); ev.push({t:'leaf', i, j, v, msg:'Leaf '+LEAVES[i]+' evaluated. MIN node '+(j+1)+' is now at most '+v+'.'});
+      }
+      mins[j] = v; alpha = Math.max(alpha, v); ev.push({t:'min', j, v, alpha, msg:'MIN node '+(j+1)+' = '+v+'. MAX can now guarantee '+alpha+'.'});
+    }
+    ev.push({t:'root', v:alpha, msg:'Root (MAX) = '+alpha+'. MAX plays toward MIN node '+(mins.indexOf(alpha)+1)+'.'});
+    return ev;
+  }
+  function render(){
+    const done = events.slice(0, step), seen = new Set(), pr = new Set(), mv = {}; let root = null;
+    done.forEach(e=>{ if(e.t==='leaf') seen.add(e.i); if(e.t==='pruned'||e.t==='prune') pr.add(e.i); if(e.t==='leaf') mv[e.j] = '≤' + e.v; if(e.t==='min') mv[e.j] = e.v; if(e.t==='root') root = e.v; });
+    let s = '<line class="edge" x1="320" y1="40" x2="'+MX(0)+'" y2="120"/><line class="edge" x1="320" y1="40" x2="'+MX(1)+'" y2="120"/><line class="edge" x1="320" y1="40" x2="'+MX(2)+'" y2="120"/>';
+    LEAVES.forEach((v,i)=>{ s += '<line class="edge'+(pr.has(i)?' pruned':'')+'" x1="'+MX(Math.floor(i/3))+'" y1="120" x2="'+X(i)+'" y2="210"/>'; });
+    s += '<polygon class="node n-max" points="320,16 346,58 294,58"/>' + Viz.text(320, 52, root===null?'?':String(root), 'nodeval', 'middle') + Viz.text(360, 44, 'MAX', 'label small');
+    for(let j=0; j<3; j++){ s += '<polygon class="node n-min" points="'+(MX(j)-26)+',104 '+(MX(j)+26)+',104 '+MX(j)+',146"/>' + Viz.text(MX(j), 124, mv[j]===undefined?'?':String(mv[j]), 'nodeval', 'middle'); }
+    s += Viz.text(MX(2)+40, 128, 'MIN', 'label small');
+    LEAVES.forEach((v,i)=>{ s += '<rect class="node leaf'+(seen.has(i)?' seen':'')+(pr.has(i)?' pruned':'')+'" x="'+(X(i)-18)+'" y="210" width="36" height="32" rx="3"/>' + Viz.text(X(i), 231, pr.has(i)?'cut':(seen.has(i)?String(v):'?'), 'nodeval', 'middle'); });
+    svg.innerHTML = s;
+    const last = done.filter(e=>!e.silent).pop();
+    document.getElementById('mm-r').textContent = last ? last.msg : 'Press Step to evaluate the first leaf.';
+  }
+  const reset = ()=>{ events = plan(document.getElementById('mm-ab').checked); step = 0; render(); };
+  document.getElementById('mm-step').addEventListener('click', ()=>{ if(step < events.length){ step++; while(events[step-1] && events[step] && events[step].silent) step++; render(); } });
+  document.getElementById('mm-reset').addEventListener('click', reset);
+  document.getElementById('mm-ab').addEventListener('change', reset);
+  reset();
+})();
+
+Course.numeric(document.getElementById('ps2'), [
+ {q:'A full search tree has branching factor \\(b = 3\\) and depth \\(d = 4\\). How many nodes does it contain in total, including the root?', ans:121, tol:0.5,
+  sol:'<p>\\(1 + 3 + 9 + 27 + 81 = 121\\), or \\((3^5 - 1)/(3-1) = 242/2 = 121\\).</p>'},
+ {q:'On a 4-connected grid, what is the Manhattan distance from cell \\((2, 3)\\) to the goal at \\((7, 9)\\)?', ans:11, tol:0.01,
+  sol:'<p>\\(|2-7| + |3-9| = 5 + 6 = 11\\).</p>'},
+ {q:'The A* frontier holds A \\((g=4, h=7)\\), B \\((g=6, h=3)\\) and C \\((g=2, h=10)\\). A* expands the node with the lowest \\(f\\). What is that \\(f\\) value?', ans:9, tol:0.01,
+  sol:'<p>\\(f(A) = 11\\), \\(f(B) = 9\\), \\(f(C) = 12\\). A* expands B, with \\(f = 9\\). Greedy best-first would also pick B here (lowest \\(h = 3\\)), but for a different reason.</p>'},
+ {q:'MAX moves at the root of a tree with three MIN nodes. Their leaves are \\([5, 1]\\), \\([3, 9]\\) and \\([4, 6]\\). What is the minimax value of the root?', ans:4, tol:0.01,
+  sol:'<p>The MIN nodes take the minimum: 1, 3 and 4. MAX takes the maximum of those: \\(4\\).</p>'},
+ {q:'Chess has about 35 legal moves per position. How many positions are there at exactly depth 4 (four half-moves ahead)?', ans:1500625, tol:1,
+  sol:'<p>\\(35^4 = 35 \\times 35 \\times 35 \\times 35 = 1{,}500{,}625\\).</p>'}
+], 'l2');
+
+Course.quiz(document.getElementById('check'), [
+ {q:'Which algorithm uses a first-in-first-out queue for its frontier?', opts:['Depth-first search','Breadth-first search','A*'], a:1, why:'Breadth-first expands the oldest, shallowest node first, which is exactly a FIFO queue.'},
+ {q:'A heuristic sometimes overestimates the true cost to the goal. What can go wrong with A*?', opts:['It may return a path that is not the shortest','It will never find any path','Nothing; A* is always optimal'], a:0, why:'Optimality needs an admissible heuristic. An overestimate can make A* skip the best path.'},
+ {q:'Alpha-beta pruning compared with plain minimax:', opts:['Can change which move is chosen','Gives the same decision while evaluating fewer nodes','Only works on one-player puzzles'], a:1, why:'Pruning skips branches that provably cannot affect the result, so the decision is identical.'}
+], {name:'c2'});
+</script>
+</body></html>

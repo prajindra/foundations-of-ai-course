@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A free, university-level, self-paced interactive course on the foundations of artificial intelligence: concepts, mathematics, how it works, and expert applications.">
+<title>Lecture 1: What is AI? Foundations of Artificial Intelligence</title>
+<meta name="claude:search" content="A free, self-paced, university-level course on the foundations of artificial intelligence, with eight lectures from agents and search to neural networks, Transformers and reinforcement learning. Learners read concepts, typeset maths and applications, run interactive labs with live charts, and solve problem sets. Styled like a school workshop poster in putty, blue, red and yellow.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@700&family=Karla:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="assets/vendor/katex/katex.min.css" onload="this.rel='stylesheet'">
+<script defer src="assets/vendor/katex/katex.min.js"></script>
+<script defer src="assets/vendor/katex/auto-render.min.js"></script>
+<link rel="stylesheet" href="assets/css/style.css"></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><div class="crumb"><a href="index.html">Foundations of Artificial Intelligence</a> <span class="muted">/</span> Lecture 1</div><nav class="topnav" aria-label="Course"><a href="syllabus.html">Syllabus</a><a href="glossary.html">Glossary</a></nav><div class="progressbar" aria-label="Course progress"><span></span></div><span data-pct class="muted"></span></div></header>
+<main id="main">
+<div class="wrap lecture">
+<h1><span class="kicker code reason">L1</span> What is AI? Agents and rational decisions</h1>
+<p class="meta">Lecture 1 of 8, about 70 minutes. New term? See the <a href="glossary.html">glossary</a>.</p>
+<p><span id="path-badge" class="pill"></span></p>
+<div class="callout tip" id="review-box" hidden><strong>Quick review path.</strong> Read the key facts table, try the expected-utility tool, then go straight to the problem set.</div>
+
+<div class="objectives card">
+  <h2>By the end of this lecture you can</h2>
+  <ol>
+    <li>Place AI, machine learning, deep learning and generative AI in relation to each other.</li>
+    <li>Describe the main eras of AI research from 1943 to today.</li>
+    <li>Specify an intelligent agent with PEAS and classify its task environment.</li>
+    <li>Calculate expected utility and use it to choose a rational action.</li>
+  </ol>
+</div>
+<nav class="toc" aria-label="In this lecture"><a href="#p1">1. Concepts</a><a href="#p2">2. Mathematics</a><a href="#p3">3. How it works</a><a href="#p4">4. Applications</a><a href="#ps">Problem set</a></nav>
+
+<h2>The hook</h2>
+<div class="card"><p>A chess engine, a spam filter, a navigation app and a chatbot all get called "AI". They work in completely different ways. A chess engine searches millions of future positions. A spam filter weighs probabilities. A chatbot predicts the next word using a neural network trained on billions of sentences. This course explains each family: what it is, the mathematics behind it, how it actually runs, and where experts push it today.</p></div>
+
+<section id="p1">
+<h2>Part 1. Concepts: what we mean by AI</h2>
+<p><strong>Artificial intelligence</strong> is the study and building of systems that perceive their environment and act to achieve goals. It is a broad field, and the terms people mix up are nested inside one another. Click each ring.</p>
+<div class="grid g2 figure">
+  <svg id="rings" viewBox="0 0 420 340" role="img" aria-label="Nested diagram: AI contains machine learning, which contains deep learning, which contains most modern generative AI"></svg>
+  <div class="card" id="ring-d"><p class="muted">Select a ring to see what it adds.</p></div>
+</div>
+
+<h3>Seventy years in one line</h3>
+<p>AI has moved in waves of optimism and disappointment ("AI winters"). Click any point on the timeline.</p>
+<div class="timeline" id="tl"></div>
+<div class="card" id="tl-d"><p class="muted">Select an event.</p></div>
+
+<h3>Four ways to define intelligence</h3>
+<p>Researchers disagree about the goal. Should a machine think like a person, or act well? Should it copy humans, or be ideally rational? Most modern AI aims at the bottom-right cell: <strong>acting rationally</strong>.</p>
+<div class="matrix">
+  <div class="mx-h"></div><div class="mx-h">Like humans</div><div class="mx-h">Rationally</div>
+  <div class="mx-h">Thinking</div>
+  <div class="card"><strong>Cognitive modelling</strong><p>Build programs that reason the way human minds do, checked against psychology experiments.</p></div>
+  <div class="card"><strong>Laws of thought</strong><p>Use formal logic to reach correct conclusions from premises.</p></div>
+  <div class="mx-h">Acting</div>
+  <div class="card"><strong>The Turing test</strong><p>Behave so that a judge cannot tell the machine from a person in conversation.</p></div>
+  <div class="card on"><strong>Rational agents</strong><p>Choose the action expected to achieve the best outcome. The standard view in this course.</p></div>
+</div>
+
+<h3>Intelligent agents</h3>
+<p>An <strong>agent</strong> is anything that perceives its environment through <strong>sensors</strong> and acts on it through <strong>actuators</strong>. Everything in this course, from a search algorithm to a chatbot, can be described as an agent.</p>
+<svg id="loop" class="figure" viewBox="0 0 640 230" role="img" aria-label="Agent loop: the environment sends percepts through sensors to the agent program, which sends actions through actuators back to the environment"></svg>
+
+<h3>Five designs of agent, from simple to smart</h3>
+<div id="agent-tabs"><div class="tabs">
+  <span class="tab" data-tab="a1">Simple reflex</span><span class="tab" data-tab="a2">Model-based</span><span class="tab" data-tab="a3">Goal-based</span><span class="tab" data-tab="a4">Utility-based</span><span class="tab" data-tab="a5">Learning</span>
+</div>
+<div class="card" data-panel="a1"><p><strong>Rule: if condition, then action.</strong> Reacts only to the current percept. A robot vacuum that turns when its bumper hits something. Fast and simple, but it fails as soon as it needs to remember anything.</p></div>
+<div class="card" data-panel="a2"><p><strong>Keeps an internal model of the world.</strong> Tracks parts of the world it cannot currently see, such as a car remembering a cyclist that just passed behind a bus.</p></div>
+<div class="card" data-panel="a3"><p><strong>Plans toward a goal.</strong> Asks "what happens if I do this?" and searches for action sequences that reach the goal. Route planners work this way (Lecture 2).</p></div>
+<div class="card" data-panel="a4"><p><strong>Weighs how good each outcome is.</strong> When goals conflict or outcomes are uncertain, it maximises expected utility, the mathematics in Part 2.</p></div>
+<div class="card" data-panel="a5"><p><strong>Improves from experience.</strong> A critic scores performance and a learning element updates the agent. This is machine learning (Lectures 4 to 8).</p></div></div>
+
+<h3>Explorer: describe an agent with PEAS</h3>
+<p>To design an agent you specify its <strong>P</strong>erformance measure, <strong>E</strong>nvironment, <strong>A</strong>ctuators and <strong>S</strong>ensors, then classify the environment along six dimensions. Pick an agent.</p>
+<div class="choice-row" id="peas-pick"></div>
+<div class="grid g2">
+  <div class="card" id="peas"></div>
+  <div class="card"><h4>Task environment</h4><table class="props" id="props"></table></div>
+</div>
+</section>
+
+<section id="p2">
+<h2>Part 2. The mathematics: rational choice</h2>
+<p>A rational agent picks the action with the highest <strong>expected utility</strong>. The <strong>utility</strong> \(U(s)\) is a number saying how much the agent values outcome \(s\). Because the outcome of an action is uncertain, we average utilities, weighting each outcome by its probability:</p>
+$$\mathbb{E}[U \mid a] \;=\; \sum_{s'} P(s' \mid a)\, U(s')$$
+$$a^{*} \;=\; \arg\max_{a \in A} \; \mathbb{E}[U \mid a]$$
+<div class="plain card"><strong>In plain words.</strong> For each possible action, list what could happen, multiply how good each result is by how likely it is, and add up. Do the action with the biggest total. The symbol \(\arg\max\) means "the action that gives the maximum", not the maximum value itself.</div>
+
+<h3>Worked example: the umbrella</h3>
+<p>Rain is forecast with probability \(p\). The utilities are: take umbrella and it rains, 70; take it and it stays dry, 80 (you carried it for nothing); leave it and it rains, 0; leave it and it is dry, 100.</p>
+$$\mathbb{E}[U \mid \text{take}] = 70p + 80(1-p) = 80 - 10p$$
+$$\mathbb{E}[U \mid \text{leave}] = 0 \cdot p + 100(1-p) = 100 - 100p$$
+<p>The agent is indifferent where the two are equal: \(80 - 10p = 100 - 100p\), so \(p = 20/90 \approx 0.22\). Above a 22% chance of rain, take the umbrella.</p>
+</section>
+
+<section id="p3">
+<h2>Part 3. How it works: the expected-utility tool</h2>
+<p>Move the sliders. The two lines show the expected utility of each action for every rain probability. The decision flips where they cross.</p>
+<div class="card tool">
+  <div class="grid g2">
+    <div id="eu-sl"></div>
+    <div><svg id="eu" role="img" aria-label="Expected utility of taking or leaving the umbrella against the probability of rain"></svg>
+      <p class="legend"><span class="key s1"></span>Take umbrella <span class="key s2"></span>Leave it</p></div>
+  </div>
+  <div class="result" id="eu-r" aria-live="polite"></div>
+</div>
+<div data-role="engineer" class="callout role"><strong>For engineers:</strong> the same calculation sits inside every classifier threshold you tune. A spam filter that sends a mail to junk is choosing the action with the highest expected utility, given the cost of a missed spam against the cost of losing a real email (Lecture 5).</div>
+<div data-role="student" class="callout role"><strong>For students:</strong> try setting both "rain" utilities equal. The lines become parallel and the probability no longer matters. That is a useful check of your intuition: uncertainty only matters when outcomes differ.</div>
+<div data-role="professional" class="callout role"><strong>For managers and policy professionals:</strong> utilities are value judgements. Who decides that a false alarm costs 20 and a missed fraud costs 500? Making those numbers explicit is where governance meets engineering.</div>
+</section>
+
+<section id="p4">
+<h2>Part 4. Applications: from foundational to expert</h2>
+<ol class="ladder">
+  <li><span class="lvl">Foundational</span><div><strong>Email spam filters and "you might also like" lists</strong><p>Simple learning agents that score each item and act on a threshold. Fully automatic, low stakes, millions of decisions a day.</p></div></li>
+  <li><span class="lvl">Intermediate</span><div><strong>Navigation apps</strong><p>A goal-based agent: search over a road graph (Lecture 2) with travel times predicted by machine learning from live traffic data (Lecture 4).</p></div></li>
+  <li><span class="lvl">Advanced</span><div><strong>Driver-assistance and autonomous vehicles</strong><p>A partially observable, multi-agent, stochastic, continuous environment, the hardest row in the PEAS explorer. Combines perception (deep learning), tracking (probability) and planning (search), all under tight time limits.</p></div></li>
+  <li><span class="lvl">Expert</span><div><strong>AI for scientific discovery</strong><p>AlphaFold predicts a protein's 3D structure from its amino-acid sequence, a problem biologists had worked on for 50 years. Its creators Demis Hassabis and John Jumper shared the 2024 Nobel Prize in Chemistry. Research agents now propose hypotheses and plan experiments, combining every technique in this course.</p></div></li>
+</ol>
+
+<h2>Activity: which branch of AI is it?</h2>
+<p>Sort each task into the family of AI that fits it best. "Not AI" is a fair answer: fixed formulas are not intelligent agents.</p>
+<div id="sorter"></div>
+</section>
+
+<h2>Key facts to remember</h2>
+<div class="card table-wrap"><table>
+<tr><th>Topic</th><th>What to remember</th></tr>
+<tr><td><strong>Nesting</strong></td><td>AI contains machine learning; machine learning contains deep learning; most of today's generative AI is built with deep learning.</td></tr>
+<tr><td><strong>Key dates</strong></td><td>1950 Turing's imitation game; 1956 Dartmouth workshop names the field; 1986 backpropagation popularised; 2012 AlexNet starts the deep-learning boom; 2017 the Transformer; 2022 ChatGPT.</td></tr>
+<tr><td><strong>Agent</strong></td><td>Perceives through sensors, acts through actuators. Its behaviour is the agent function from percept histories to actions.</td></tr>
+<tr><td><strong>PEAS</strong></td><td>Performance measure, Environment, Actuators, Sensors.</td></tr>
+<tr><td><strong>Environment types</strong></td><td>Fully or partially observable; single or multi-agent; deterministic or stochastic; episodic or sequential; static or dynamic; discrete or continuous.</td></tr>
+<tr><td><strong>Expected utility</strong></td><td>\(\mathbb{E}[U\mid a]=\sum_{s'}P(s'\mid a)U(s')\). A rational agent chooses \(\arg\max_a\) of it.</td></tr>
+</table></div>
+
+<section id="ps">
+<h2>Problem set 1</h2>
+<p>Use the umbrella utilities from Part 2 (70, 80, 0, 100). Type a number and press Check; open the worked solution if you are stuck.</p>
+<div id="ps1"></div>
+<h3>Concept check</h3>
+<div id="check"></div>
+</section>
+
+<h2>Key takeaways</h2>
+<div class="card"><ul class="takeaways">
+  <li>AI is the broad field of building agents that perceive and act; machine learning and deep learning are subsets.</li>
+  <li>The field moved in waves, with winters in the 1970s and late 1980s, and the deep-learning boom from 2012.</li>
+  <li>PEAS and the six environment dimensions tell you how hard an agent's job is before you write any code.</li>
+  <li>Rational action means maximising expected utility: weight each outcome's value by its probability.</li>
+</ul></div>
+<h3>Further reading</h3>
+<ul>
+  <li><a href="https://academic.oup.com/mind/article/LIX/236/433/986238" target="_blank" rel="noopener">Turing, A. (1950). Computing Machinery and Intelligence. Mind 59(236)</a></li>
+  <li><a href="http://jmc.stanford.edu/articles/dartmouth/dartmouth.pdf" target="_blank" rel="noopener">McCarthy, Minsky, Rochester and Shannon (1955). The Dartmouth proposal</a></li>
+  <li><a href="https://aima.cs.berkeley.edu/" target="_blank" rel="noopener">Russell and Norvig, Artificial Intelligence: A Modern Approach (book site)</a></li>
+</ul>
+<p class="noprint"><button class="btn" id="complete">Mark lecture complete</button></p>
+<div class="lesson-nav noprint" id="lesson-nav"></div>
+</div>
+</main>
+<footer><div class="wrap"><p>Foundations of Artificial Intelligence, a self-paced university-level course by Prajindra. Content current as of December 2026. Original material, licensed CC BY 4.0.</p></div></footer>
+<script src="assets/js/core.js"></script><script src="assets/js/viz.js"></script><script src="assets/js/course.js"></script>
+<script>
+Course.init(COURSE); Course.lecture('l1');
+
+/* Nested rings */
+const RINGS = [
+  {id:'ai', name:'Artificial intelligence', r:[210,170,200,160], d:'The whole field: any system that perceives and acts to achieve goals. Includes search, logic, planning, probabilistic reasoning and learning. A chess engine that only searches is AI without machine learning.'},
+  {id:'ml', name:'Machine learning', r:[210,190,150,120], d:'Systems that improve their performance from data instead of being programmed rule by rule. Linear regression, decision trees and spam filters are machine learning (Lectures 4 and 5).'},
+  {id:'dl', name:'Deep learning', r:[210,208,100,82], d:'Machine learning with neural networks of many layers, which learn their own features from raw data such as pixels or text. Behind image recognition and speech recognition since about 2012 (Lecture 6).'},
+  {id:'gen', name:'Generative AI', r:[210,222,52,42], d:'Models that create new text, images, audio or code. Today they are mostly deep networks such as Transformers and diffusion models (Lecture 7). Older generative methods exist too, which is why the ring is drawn as a part, not the whole, of deep learning.'}
+];
+(function(){
+  const svg = document.getElementById('rings'); let s = '';
+  RINGS.forEach((g,i)=>{ s += '<g class="ring r' + i + '" data-i="' + i + '" tabindex="0" role="button" aria-label="' + g.name + '"><ellipse cx="' + g.r[0] + '" cy="' + g.r[1] + '" rx="' + g.r[2] + '" ry="' + g.r[3] + '"/><text x="' + g.r[0] + '" y="' + (g.r[1] - g.r[3] + 30) + '" text-anchor="middle">' + g.name + '</text></g>'; });
+  svg.innerHTML = s;
+  const pick = i => { svg.querySelectorAll('.ring').forEach(x=>x.classList.toggle('sel', +x.dataset.i === i)); const d = document.getElementById('ring-d'); d.innerHTML = '<h3></h3><p></p>'; d.querySelector('h3').textContent = RINGS[i].name; d.querySelector('p').textContent = RINGS[i].d; };
+  svg.querySelectorAll('.ring').forEach(g=>{ const i = +g.dataset.i; g.addEventListener('click', e=>{ e.stopPropagation(); pick(i); }); g.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); pick(i); } }); });
+})();
+
+/* Timeline */
+const TL = [
+ ['1943','First artificial neuron','Warren McCulloch and Walter Pitts describe a simplified mathematical model of a neuron, showing that networks of them could compute logical functions.'],
+ ['1950','The imitation game','Alan Turing asks "Can machines think?" and proposes a conversational test, now called the Turing test.'],
+ ['1956','The field is named','The Dartmouth summer workshop, proposed by McCarthy, Minsky, Rochester and Shannon, gives the field the name "artificial intelligence".'],
+ ['1958','The perceptron','Frank Rosenblatt builds a machine that learns to classify simple patterns by adjusting weights, an early neural network.'],
+ ['1974','First AI winter','After over-promising, funding falls in the UK and US through the late 1970s. Early systems could not scale beyond toy problems.'],
+ ['1980s','Expert systems','Rule-based systems capture specialists\' knowledge as if-then rules and are sold to industry, until they prove costly to maintain. A second winter follows from about 1987.'],
+ ['1986','Backpropagation','Rumelhart, Hinton and Williams popularise backpropagation for training multi-layer neural networks (Lecture 6).'],
+ ['1997','Deep Blue','IBM\'s chess computer beats world champion Garry Kasparov, using massive search rather than learning (Lecture 2).'],
+ ['2012','Deep-learning boom','AlexNet, a deep convolutional network trained on GPUs, wins the ImageNet image-recognition challenge by a wide margin.'],
+ ['2016','AlphaGo','DeepMind\'s AlphaGo beats Lee Sedol at Go by combining deep networks, tree search and reinforcement learning (Lecture 8).'],
+ ['2017','The Transformer','The paper "Attention Is All You Need" introduces the architecture behind modern language models (Lecture 7).'],
+ ['2022','ChatGPT','A chat model trained with human feedback reaches a mass audience and starts the generative-AI wave.'],
+ ['2024','Nobel recognition','The Physics prize goes to John Hopfield and Geoffrey Hinton for neural networks; half the Chemistry prize goes to Demis Hassabis and John Jumper for AlphaFold.']
+];
+(function(){
+  const el = document.getElementById('tl');
+  TL.forEach((t,i)=>{ const b = document.createElement('button'); b.className = 'tl-item'; b.type = 'button';
+    b.innerHTML = '<span class="tl-dot"></span><span class="tl-date code"></span><span class="tl-label"></span>';
+    b.querySelector('.tl-date').textContent = t[0]; b.querySelector('.tl-label').textContent = t[1];
+    b.addEventListener('click', ()=>{ el.querySelectorAll('.tl-item').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); const d = document.getElementById('tl-d'); d.innerHTML = '<h3></h3><p></p>'; d.querySelector('h3').textContent = t[0] + ': ' + t[1]; d.querySelector('p').textContent = t[2]; });
+    el.appendChild(b); });
+})();
+
+/* Agent loop diagram */
+document.getElementById('loop').innerHTML =
+ '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-ink"/></marker></defs>' +
+ '<rect class="box env" x="440" y="30" width="180" height="170" rx="6"/><text class="label big" x="530" y="112" text-anchor="middle">Environment</text><text class="label" x="530" y="134" text-anchor="middle">the world, other agents</text>' +
+ '<rect class="box agent" x="20" y="30" width="250" height="170" rx="6"/><text class="label big" x="145" y="60" text-anchor="middle">Agent</text>' +
+ '<rect class="box inner" x="45" y="80" width="200" height="56" rx="4"/><text class="label" x="145" y="104" text-anchor="middle">Agent program</text><text class="label small" x="145" y="124" text-anchor="middle">percepts in, actions out</text>' +
+ '<rect class="box s-box" x="200" y="150" width="60" height="34" rx="4"/><text class="label small" x="230" y="172" text-anchor="middle">Sensors</text>' +
+ '<rect class="box a-box" x="200" y="44" width="60" height="30" rx="4"/><text class="label small" x="230" y="64" text-anchor="middle">Actuators</text>' +
+ '<path class="flow" d="M440 168 L262 168" marker-end="url(#ah)"/><text class="label" x="350" y="160" text-anchor="middle">percepts</text>' +
+ '<path class="flow" d="M262 58 L440 58" marker-end="url(#ah)"/><text class="label" x="350" y="50" text-anchor="middle">actions</text>';
+
+/* Tabs */
+Course.tabs(document.getElementById('agent-tabs'));
+
+/* PEAS */
+const PEAS = {
+ 'Self-driving taxi': {P:'Safe, fast, legal, comfortable trips; profit',E:'Roads, traffic, pedestrians, weather',A:'Steering, accelerator, brake, indicators, horn',S:'Cameras, radar, lidar, GPS, speedometer, microphones',props:['Partially','Multi-agent','Stochastic','Sequential','Dynamic','Continuous']},
+ 'Spam filter': {P:'Spam caught, real mail never lost',E:'Incoming email, users, spammers who adapt',A:'Move to inbox or junk, flag',S:'Email text, sender, links, user reports',props:['Partially','Multi-agent','Stochastic','Episodic','Static','Discrete']},
+ 'Chess program': {P:'Win, draw, loss',E:'Board, opponent, clock',A:'Moves',S:'Board position',props:['Fully','Multi-agent','Deterministic','Sequential','Semi-dynamic (clock)','Discrete']},
+ 'Medical diagnosis assistant': {P:'Healthy patient, low cost, few false alarms',E:'Patient, clinicians, hospital',A:'Suggest tests, diagnoses, treatments',S:'Symptoms, test results, images, records',props:['Partially','Single agent','Stochastic','Sequential','Dynamic','Continuous']}
+};
+const DIMS = ['Observable','Agents','Outcomes','Episodes','Change while deciding','States and actions'];
+(function(){
+  const pick = document.getElementById('peas-pick');
+  const show = k => { pick.querySelectorAll('button').forEach(b=>b.classList.toggle('ghost', b.textContent !== k));
+    const a = PEAS[k], p = document.getElementById('peas'); p.innerHTML = '<h4></h4><dl class="peas"></dl>'; p.querySelector('h4').textContent = k;
+    const dl = p.querySelector('dl'); [['P','Performance'],['E','Environment'],['A','Actuators'],['S','Sensors']].forEach(([c,n])=>{ const dt = document.createElement('dt'); dt.innerHTML = '<span class="code"></span> '; dt.querySelector('.code').textContent = c; dt.append(n); const dd = document.createElement('dd'); dd.textContent = a[c]; dl.append(dt, dd); });
+    const t = document.getElementById('props'); t.innerHTML = ''; DIMS.forEach((d,i)=>{ const tr = document.createElement('tr'); tr.innerHTML = '<th></th><td></td>'; tr.children[0].textContent = d; tr.children[1].textContent = a.props[i]; t.appendChild(tr); }); };
+  Object.keys(PEAS).forEach(k=>{ const b = document.createElement('button'); b.className = 'btn ghost small'; b.textContent = k; b.addEventListener('click', ()=>show(k)); pick.appendChild(b); });
+  show('Self-driving taxi');
+})();
+
+/* Expected-utility tool */
+(function(){
+  const st = {p:0.3, tr:70, td:80, lr:0, ld:100};
+  const wrap = document.getElementById('eu-sl');
+  Viz.slider(wrap, 'Probability of rain, p', 0, 1, 0.01, st.p, v=>v.toFixed(2), v=>{st.p=v; draw();});
+  Viz.slider(wrap, 'Take umbrella, it rains', 0, 100, 1, st.tr, null, v=>{st.tr=v; draw();});
+  Viz.slider(wrap, 'Take umbrella, stays dry', 0, 100, 1, st.td, null, v=>{st.td=v; draw();});
+  Viz.slider(wrap, 'Leave it, it rains', 0, 100, 1, st.lr, null, v=>{st.lr=v; draw();});
+  Viz.slider(wrap, 'Leave it, stays dry', 0, 100, 1, st.ld, null, v=>{st.ld=v; draw();});
+  function draw(){
+    const F = Viz.frame({w:520, h:320, x:[0,1], y:[0,100], xt:[0,.2,.4,.6,.8,1], yt:[0,25,50,75,100], xl:'Probability of rain, p', yl:'Expected utility'});
+    const et = p => st.tr*p + st.td*(1-p), el = p => st.lr*p + st.ld*(1-p);
+    let b = Viz.fn(F, et, 0, 1, 2, 's1') + Viz.fn(F, el, 0, 1, 2, 's2');
+    const den = (st.tr - st.td) - (st.lr - st.ld); let cross = null;
+    if(Math.abs(den) > 1e-9){ cross = (st.ld - st.td) / den; if(cross >= 0 && cross <= 1) b += '<line class="guide" x1="' + F.X(cross) + '" x2="' + F.X(cross) + '" y1="' + F.Y(0) + '" y2="' + F.Y(100) + '"/>' + Viz.text(F.X(cross) + 6, F.Y(96), 'indifferent at p = ' + cross.toFixed(2), 'label small'); }
+    b += '<line class="marker" x1="' + F.X(st.p) + '" x2="' + F.X(st.p) + '" y1="' + F.Y(0) + '" y2="' + F.Y(100) + '"/>' + Viz.dot(F, st.p, et(st.p), 's1', 6) + Viz.dot(F, st.p, el(st.p), 's2', 6);
+    Viz.mount(document.getElementById('eu'), F, b);
+    const a = et(st.p), l = el(st.p), r = document.getElementById('eu-r');
+    r.innerHTML = '';
+    const strong = document.createElement('strong'); strong.textContent = a === l ? 'Either action is rational.' : (a > l ? 'Take the umbrella.' : 'Leave the umbrella.');
+    r.append(strong, ' Expected utility of taking it: ' + a.toFixed(1) + '. Leaving it: ' + l.toFixed(1) + '.');
+  }
+  draw();
+})();
+
+Course.sorter(document.getElementById('sorter'), [
+ {t:'Finding the fastest route across a city map', bin:'search', why:'A classic search problem over a graph of roads (Lecture 2).'},
+ {t:'Scheduling delivery vans to minimise total distance', bin:'search', why:'Planning and optimisation explore possible schedules.'},
+ {t:'Estimating the chance of a disease from test results', bin:'prob', why:'Bayes\' theorem combines prior and evidence (Lecture 3).'},
+ {t:'A robot updating its belief about where it is from noisy sensors', bin:'prob', why:'Probabilistic localisation keeps a belief over positions.'},
+ {t:'Predicting house prices from past sales', bin:'ml', why:'Supervised learning from labelled examples (Lecture 4).'},
+ {t:'Recognising faces in photos', bin:'ml', why:'Deep learning, a branch of machine learning (Lecture 6).'},
+ {t:'A spreadsheet formula that adds up monthly sales', bin:'none', why:'A fixed formula: no perception, goals or learning.'},
+ {t:'A calculator multiplying two numbers', bin:'none', why:'Deterministic arithmetic, not an intelligent agent.'}
+], [{id:'search',label:'Search and planning'},{id:'prob',label:'Probabilistic reasoning'},{id:'ml',label:'Machine learning'},{id:'none',label:'Not AI'}]);
+
+Course.numeric(document.getElementById('ps1'), [
+ {q:'The chance of rain is \\(p = 0.3\\). What is the expected utility of taking the umbrella?', ans:77, tol:0.05,
+  sol:'<p>\\(\\mathbb{E}[U\\mid\\text{take}] = 70(0.3) + 80(0.7) = 21 + 56 = 77\\).</p>'},
+ {q:'With \\(p = 0.3\\), what is the expected utility of leaving the umbrella at home?', ans:70, tol:0.05,
+  sol:'<p>\\(\\mathbb{E}[U\\mid\\text{leave}] = 0(0.3) + 100(0.7) = 70\\). Since 77 &gt; 70, the rational agent takes the umbrella.</p>'},
+ {q:'At what probability of rain is the agent exactly indifferent? Give two decimal places.', ans:0.222, tol:0.006,
+  sol:'<p>Set \\(80 - 10p = 100 - 100p\\). Then \\(90p = 20\\), so \\(p = 2/9 \\approx 0.22\\).</p>'},
+ {q:'Suppose carrying the umbrella on a dry day is more annoying, so its utility falls from 80 to 60. What is the new indifference probability? Two decimal places.', ans:0.364, tol:0.006,
+  sol:'<p>Now \\(\\mathbb{E}[U\\mid\\text{take}] = 70p + 60(1-p) = 60 + 10p\\). Setting \\(60 + 10p = 100 - 100p\\) gives \\(110p = 40\\), so \\(p \\approx 0.36\\). A higher cost of carrying raises the bar for taking it.</p>'}
+], 'l1');
+
+Course.quiz(document.getElementById('check'), [
+ {q:'Which statement about AI, machine learning and deep learning is correct?', opts:['Deep learning contains machine learning','Machine learning is a subset of AI, and deep learning is a subset of machine learning','They are three unrelated fields'], a:1, why:'The fields are nested: AI ⊃ machine learning ⊃ deep learning.'},
+ {q:'A poker-playing agent cannot see its opponents\' cards. Its environment is:', opts:['Fully observable','Partially observable','Single-agent'], a:1, why:'Hidden cards mean the agent cannot observe the full state, and there are other agents too.'},
+ {q:'What does a utility-based agent add to a goal-based agent?', opts:['A way to rank outcomes by how good they are','Sensors','The ability to move'], a:0, why:'Goals are pass or fail; utility measures degrees of preference, which matters under uncertainty and trade-offs.'}
+], {name:'c1'});
+</script>
+</body></html>
