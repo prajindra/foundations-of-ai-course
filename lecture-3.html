@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A free, university-level, self-paced interactive course on the foundations of artificial intelligence: concepts, mathematics, how it works, and expert applications.">
+<title>Lecture 3: Reasoning under uncertainty. Foundations of Artificial Intelligence</title>
+<meta name="claude:search" content="A free, self-paced, university-level course on the foundations of artificial intelligence, with eight lectures from agents and search to neural networks, Transformers and reinforcement learning. Learners read concepts, typeset maths and applications, run interactive labs with live charts, and solve problem sets. Styled like a school workshop poster in putty, blue, red and yellow.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@700&family=Karla:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="assets/vendor/katex/katex.min.css" onload="this.rel='stylesheet'">
+<script defer src="assets/vendor/katex/katex.min.js"></script>
+<script defer src="assets/vendor/katex/auto-render.min.js"></script>
+<link rel="stylesheet" href="assets/css/style.css"></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><div class="crumb"><a href="index.html">Foundations of Artificial Intelligence</a> <span class="muted">/</span> Lecture 3</div><nav class="topnav" aria-label="Course"><a href="syllabus.html">Syllabus</a><a href="glossary.html">Glossary</a></nav><div class="progressbar" aria-label="Course progress"><span></span></div><span data-pct class="muted"></span></div></header>
+<main id="main">
+<div class="wrap lecture">
+<h1><span class="kicker code reason">L3</span> Reasoning under uncertainty</h1>
+<p class="meta">Lecture 3 of 8, about 80 minutes. New term? See the <a href="glossary.html">glossary</a>.</p>
+<p><span id="path-badge" class="pill"></span></p>
+<div class="callout tip" id="review-box" hidden><strong>Quick review path.</strong> Use the 1,000-people test explorer and the Bayesian network, read the key facts, then do the problem set.</div>
+
+<div class="objectives card">
+  <h2>By the end of this lecture you can</h2>
+  <ol>
+    <li>Use conditional probability, the law of total probability and Bayes' theorem.</li>
+    <li>Explain why a positive result from an accurate test can still mean a low chance of disease.</li>
+    <li>Update a belief as evidence arrives, using a Beta prior for a coin's bias.</li>
+    <li>Read a Bayesian network and compute a naive Bayes classification.</li>
+  </ol>
+</div>
+<nav class="toc" aria-label="In this lecture"><a href="#p1">1. Concepts</a><a href="#p2">2. Mathematics</a><a href="#p3">3. How it works</a><a href="#p4">4. Applications</a><a href="#ps">Problem set</a></nav>
+
+<h2>The hook</h2>
+<div class="card"><p>A screening test for a rare disease is 90% sensitive and 95% specific. You test positive. What is the chance you actually have the disease? Most people, including many doctors in published studies, guess around 90%. If 1 person in 100 has the disease, the true answer is about 15%. Agents that act in the real world must reason correctly with uncertain evidence, and that is what probability theory gives them.</p></div>
+
+<section id="p1">
+<h2>Part 1. Concepts: degrees of belief</h2>
+<p>Logic says a statement is true or false. Real agents rarely know for sure: sensors are noisy, the world is partially observable, and the future is uncertain. Probability measures <strong>degrees of belief</strong> between 0 (certainly false) and 1 (certainly true).</p>
+<div class="infogrid four">
+  <div class="card"><span class="code">P(A)</span><strong>Prior</strong><p>Belief in A before seeing the evidence, such as how common a disease is.</p></div>
+  <div class="card"><span class="code">P(E | A)</span><strong>Likelihood</strong><p>How probable the evidence is if A is true, such as a test's sensitivity.</p></div>
+  <div class="card"><span class="code">P(A | E)</span><strong>Posterior</strong><p>Updated belief in A after seeing evidence E.</p></div>
+  <div class="card"><span class="code">P(E)</span><strong>Evidence</strong><p>How probable the evidence is overall, across every possibility.</p></div>
+</div>
+
+<h3>Bayesian networks</h3>
+<p>A <strong>Bayesian network</strong> is a diagram of causes and effects. Each node is a random variable; each arrow means "directly influences". Each node stores a small table of probabilities given its parents. Instead of one giant table over every combination, the network stores a few small ones, which is what makes reasoning with dozens or thousands of variables possible.</p>
+</section>
+
+<section id="p2">
+<h2>Part 2. The mathematics</h2>
+<h3>Three rules that do almost everything</h3>
+<p><strong>Conditional probability and the product rule:</strong></p>
+$$P(A \mid B) = \frac{P(A \wedge B)}{P(B)} \quad\Longleftrightarrow\quad P(A \wedge B) = P(A \mid B)\,P(B)$$
+<p><strong>Law of total probability</strong> (add up over every way the evidence can happen):</p>
+$$P(E) = P(E \mid A)\,P(A) + P(E \mid \neg A)\,P(\neg A)$$
+<p><strong>Bayes' theorem</strong> (turn the likelihood around):</p>
+$$P(A \mid E) = \frac{P(E \mid A)\,P(A)}{P(E)}$$
+<div class="plain card"><strong>In plain words.</strong> The posterior is the prior, re-weighted by how well each hypothesis explains what you saw. A test that is very accurate still leaves you unsure when the condition is rare, because the few true cases are swamped by false alarms from the many healthy people.</div>
+
+<h3>Worked example: the screening test</h3>
+<p>Prevalence \(P(D) = 0.01\), sensitivity \(P(+\mid D) = 0.90\), specificity \(P(-\mid \neg D) = 0.95\), so the false-positive rate is \(P(+\mid\neg D) = 0.05\).</p>
+$$P(+) = 0.90(0.01) + 0.05(0.99) = 0.009 + 0.0495 = 0.0585$$
+$$P(D \mid +) = \frac{0.009}{0.0585} \approx 0.154$$
+
+<h3>Updating as evidence arrives</h3>
+<p>To learn a coin's chance of heads \(\theta\), start with a <strong>Beta prior</strong> \(\text{Beta}(\alpha, \beta)\). After \(h\) heads and \(t\) tails the posterior is again a Beta distribution, with the counts simply added:</p>
+$$p(\theta \mid h, t) \propto \theta^{h}(1-\theta)^{t}\cdot\theta^{\alpha-1}(1-\theta)^{\beta-1} \;\Rightarrow\; \text{Beta}(\alpha + h,\; \beta + t)$$
+$$\mathbb{E}[\theta \mid h,t] = \frac{\alpha + h}{\alpha + \beta + h + t}$$
+
+<h3>Bayesian networks and naive Bayes</h3>
+<p>A Bayesian network writes the full joint distribution as a product of small local tables:</p>
+$$P(X_1, \dots, X_n) = \prod_{i=1}^{n} P\big(X_i \mid \text{Parents}(X_i)\big)$$
+<p><strong>Naive Bayes</strong> is the simplest network: one class node \(C\) with every feature as a child, assuming features are independent given the class:</p>
+$$P(C \mid w_1,\dots,w_k) \;\propto\; P(C)\prod_{j=1}^{k} P(w_j \mid C)$$
+<p>In practice we add logarithms, because multiplying many small probabilities underflows a computer's number range.</p>
+</section>
+
+<section id="p3">
+<h2>Part 3. How it works</h2>
+<h3>Tool 1: 1,000 people take the test</h3>
+<p>Each square is one person. Blue squares have the disease and test positive. Faded blue squares have it but are missed. Red squares are healthy people who test positive by mistake.</p>
+<div class="card tool">
+  <div class="grid g2">
+    <div id="bt-sl"></div>
+    <div><div class="icons" id="icons" role="img" aria-label="1,000 squares showing true and false positives"></div>
+      <p class="legend"><span class="key s1"></span>True positive <span class="key s2"></span>False positive</p></div>
+  </div>
+  <div class="stats" id="bt-stats"></div>
+  <div class="result" id="bt-r" aria-live="polite"></div>
+</div>
+
+<h3>Tool 2: learning a coin's bias</h3>
+<p>The computer has hidden a biased coin. Flip it and watch the belief curve sharpen around the true bias. Choose a sceptical prior to see how strong prior beliefs slow learning down.</p>
+<div class="card tool">
+  <div class="choice-row" id="prior-pick"></div>
+  <svg id="beta" role="img" aria-label="Posterior probability density of the coin's bias"></svg>
+  <p class="legend"><span class="key s1"></span>Current belief (posterior) <span class="key s4"></span>Starting belief (prior)</p>
+  <div class="actions"><button class="btn" id="f1">Flip once</button><button class="btn ghost" id="f10">Flip 10 times</button><button class="btn ghost" id="fr">Start again</button><button class="btn ghost" id="fshow">Reveal the true bias</button></div>
+  <div class="result" id="beta-r" aria-live="polite"></div>
+</div>
+
+<h3>Tool 3: a Bayesian network that explains away</h3>
+<p>Flu and allergy can both cause sneezing; only flu causes fever. Set what you observe and watch the beliefs update. Try "sneezing: yes", then add "fever: no". The allergy becomes the better explanation, and the chance of flu falls. This effect is called <strong>explaining away</strong>.</p>
+<div class="card tool">
+  <div class="grid g2">
+    <svg id="bn" viewBox="0 0 440 300" role="img" aria-label="Bayesian network: Flu and Allergy point to Sneezing; Flu points to Fever"></svg>
+    <div>
+      <div id="bn-ev"></div>
+      <table id="bn-t"><thead><tr><th>Belief</th><th>Probability</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+  <p class="meta">Probabilities in this network are illustrative teaching values, not clinical figures.</p>
+</div>
+
+<h3>Tool 4: a naive Bayes spam filter</h3>
+<p>Click words to put them in an email. The filter multiplies the prior by each word's likelihood ratio. The chart shows how each word pushes the log-odds toward spam or toward a real message.</p>
+<div class="card tool">
+  <div class="tokens" id="words"></div>
+  <svg id="nb" role="img" aria-label="Contribution of each word to the spam log-odds"></svg>
+  <div class="result" id="nb-r" aria-live="polite"></div>
+  <p class="meta">Word probabilities are illustrative; a real filter learns them by counting words in thousands of labelled emails.</p>
+</div>
+<div data-role="engineer" class="callout role"><strong>For engineers:</strong> naive Bayes is a strong, fast baseline for text classification and needs very little data. Use log-probabilities and Laplace smoothing (add one to every count) so an unseen word never zeroes out a whole class.</div>
+<div data-role="student" class="callout role"><strong>For students:</strong> in Tool 1, keep sensitivity and specificity fixed and move only the prevalence. Watch how strongly the base rate controls the answer. Ignoring it is called the <strong>base-rate fallacy</strong>.</div>
+<div data-role="professional" class="callout role"><strong>For managers and policy professionals:</strong> any screening system, from fraud flags to security alerts, faces the same maths. When the thing you look for is rare, most alerts will be false alarms, so plan the human review capacity before you deploy.</div>
+</section>
+
+<section id="p4">
+<h2>Part 4. Applications: from foundational to expert</h2>
+<ol class="ladder">
+  <li><span class="lvl">Foundational</span><div><strong>Spam filtering</strong><p>Naive Bayes filters, popularised in the early 2000s, learn word probabilities from your own mail and still serve as a baseline for text classifiers.</p></div></li>
+  <li><span class="lvl">Intermediate</span><div><strong>Interpreting medical tests</strong><p>Clinical decision support turns sensitivity, specificity and prevalence into the probability a patient actually has a condition, often as a natural-frequency chart like Tool 1.</p></div></li>
+  <li><span class="lvl">Advanced</span><div><strong>Robot localisation and tracking</strong><p>Kalman filters and particle filters apply Bayes' rule many times a second to fuse noisy sensors, keeping a belief about where a robot, aircraft or pedestrian is.</p></div></li>
+  <li><span class="lvl">Expert</span><div><strong>Bayesian optimisation and probabilistic programming</strong><p>Bayesian optimisation builds a probabilistic model of an expensive function and chooses the most informative next experiment; DeepMind reported using it to tune AlphaGo. Probabilistic programming languages let scientists write a model and have the system infer the hidden variables, in fields from epidemiology to astronomy.</p></div></li>
+</ol>
+</section>
+
+<h2>Key facts to remember</h2>
+<div class="card table-wrap"><table>
+<tr><th>Topic</th><th>What to remember</th></tr>
+<tr><td><strong>Bayes' theorem</strong></td><td>\(P(A\mid E) = P(E\mid A)P(A)/P(E)\): posterior equals likelihood times prior, divided by the evidence.</td></tr>
+<tr><td><strong>Total probability</strong></td><td>\(P(E) = P(E\mid A)P(A) + P(E\mid\neg A)P(\neg A)\).</td></tr>
+<tr><td><strong>Sensitivity and specificity</strong></td><td>Sensitivity \(=P(+\mid D)\), true-positive rate. Specificity \(=P(-\mid\neg D)\), true-negative rate.</td></tr>
+<tr><td><strong>Base-rate fallacy</strong></td><td>Ignoring the prior. With a rare condition, most positives can be false even for an accurate test.</td></tr>
+<tr><td><strong>Beta update</strong></td><td>\(\text{Beta}(\alpha,\beta)\) plus \(h\) heads and \(t\) tails gives \(\text{Beta}(\alpha+h,\beta+t)\); mean \((\alpha+h)/(\alpha+\beta+h+t)\).</td></tr>
+<tr><td><strong>Bayesian network</strong></td><td>Joint probability is the product of each node's probability given its parents.</td></tr>
+<tr><td><strong>Naive Bayes</strong></td><td>Assumes features are independent given the class; \(P(C\mid w)\propto P(C)\prod P(w_j\mid C)\). Work in log space.</td></tr>
+</table></div>
+
+<section id="ps">
+<h2>Problem set 3</h2>
+<div id="ps3"></div>
+<h3>Concept check</h3>
+<div id="check"></div>
+</section>
+
+<h2>Key takeaways</h2>
+<div class="card"><ul class="takeaways">
+  <li>Probability lets an agent act sensibly when it cannot be sure.</li>
+  <li>Bayes' theorem combines a prior with evidence; the base rate matters enormously.</li>
+  <li>Beliefs sharpen as evidence accumulates; strong priors need more evidence to move.</li>
+  <li>Bayesian networks make reasoning tractable by storing small local tables; naive Bayes is the simplest case.</li>
+</ul></div>
+<h3>Further reading</h3>
+<ul>
+  <li><a href="https://allendowney.github.io/ThinkBayes2/" target="_blank" rel="noopener">Downey, Think Bayes (free online book)</a></li>
+  <li><a href="https://seeing-theory.brown.edu/bayesian-inference/index.html" target="_blank" rel="noopener">Seeing Theory: Bayesian inference (Brown University, interactive)</a></li>
+  <li><a href="https://aima.cs.berkeley.edu/" target="_blank" rel="noopener">Russell and Norvig, chapters on probabilistic reasoning</a></li>
+</ul>
+<p class="noprint"><button class="btn" id="complete">Mark lecture complete</button></p>
+<div class="lesson-nav noprint" id="lesson-nav"></div>
+</div>
+</main>
+<footer><div class="wrap"><p>Foundations of Artificial Intelligence, a self-paced university-level course by Prajindra. Content current as of December 2026. Original material, licensed CC BY 4.0.</p></div></footer>
+<script src="assets/js/core.js"></script><script src="assets/js/viz.js"></script><script src="assets/js/course.js"></script>
+<script>
+Course.init(COURSE); Course.lecture('l3');
+const pct = v => (v*100).toFixed(v < 0.1 ? 1 : 0) + '%';
+
+/* Tool 1: icon array */
+(function(){
+  const st = {prev:0.01, sens:0.9, spec:0.95};
+  const w = document.getElementById('bt-sl');
+  Viz.slider(w, 'Prevalence (how common)', 0.001, 0.3, 0.001, st.prev, v=>(v*100).toFixed(1)+'%', v=>{st.prev=v; draw();});
+  Viz.slider(w, 'Sensitivity, P(+ | disease)', 0.5, 1, 0.01, st.sens, v=>Math.round(v*100)+'%', v=>{st.sens=v; draw();});
+  Viz.slider(w, 'Specificity, P(− | healthy)', 0.5, 1, 0.005, st.spec, v=>(v*100).toFixed(1)+'%', v=>{st.spec=v; draw();});
+  const box = document.getElementById('icons'); const cells = [];
+  for(let i=0; i<1000; i++){ const c = document.createElement('i'); box.appendChild(c); cells.push(c); }
+  function draw(){
+    const sick = Math.round(1000*st.prev), tp = Math.round(sick*st.sens), fn = sick - tp, fp = Math.round((1000-sick)*(1-st.spec)), tn = 1000 - sick - fp;
+    cells.forEach((c,i)=>{ c.className = i < tp ? 'tp' : i < sick ? 'fn' : i < sick + fp ? 'fp' : ''; });
+    const S = document.getElementById('bt-stats'); S.innerHTML = '';
+    [[tp,'true positives'],[fp,'false positives'],[fn,'missed cases'],[tn,'true negatives']].forEach(([v,l])=>{ const d = document.createElement('div'); d.innerHTML = '<b></b><span></span>'; d.querySelector('b').textContent = v; d.querySelector('span').textContent = l; S.appendChild(d); });
+    const exact = st.sens*st.prev / (st.sens*st.prev + (1-st.spec)*(1-st.prev));
+    const r = document.getElementById('bt-r'); r.innerHTML = '<strong></strong> '; r.querySelector('strong').textContent = 'If you test positive, the chance you have the disease is ' + pct(exact) + '.';
+    r.append('Of the ' + (tp+fp) + ' people who test positive, only ' + tp + ' are ill.');
+  }
+  draw();
+})();
+
+/* Tool 2: Beta updating */
+(function(){
+  const lg = z => { const g = [676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+    if(z < 0.5) return Math.log(Math.PI/Math.sin(Math.PI*z)) - lg(1-z); z -= 1; let x = 0.99999999999980993; for(let i=0;i<8;i++) x += g[i]/(z+i+1); const t = z + 7.5; return 0.5*Math.log(2*Math.PI) + (z+0.5)*Math.log(t) - t + Math.log(x); };
+  const pdf = (x,a,b) => (x<=0||x>=1) ? 0 : Math.exp((a-1)*Math.log(x) + (b-1)*Math.log(1-x) + lg(a+b) - lg(a) - lg(b));
+  const PRI = {'Flat, Beta(1,1)':[1,1], 'Fair, Beta(20,20)':[20,20], 'Tails, Beta(2,8)':[2,8]};
+  let pr = [1,1], h = 0, t = 0, reveal = false; const r = Viz.rng(7); const theta = 0.7;
+  const pick = document.getElementById('prior-pick');
+  Object.entries(PRI).forEach(([k,v],i)=>{ const b = document.createElement('button'); b.className = 'btn small ' + (i ? 'ghost' : ''); b.textContent = k; b.addEventListener('click', ()=>{ pr = v; h = t = 0; pick.querySelectorAll('button').forEach(x=>x.classList.toggle('ghost', x!==b)); draw(); }); pick.appendChild(b); });
+  function draw(){
+    const a = pr[0]+h, b = pr[1]+t; let ymax = 0; for(let i=1;i<200;i++){ ymax = Math.max(ymax, pdf(i/200,a,b), pdf(i/200,pr[0],pr[1])); }
+    ymax = Math.ceil(ymax+0.5);
+    const F = Viz.frame({w:620, h:300, x:[0,1], y:[0,ymax], xt:[0,.2,.4,.6,.8,1], yt:[0, Math.round(ymax/2), ymax], xl:'Chance of heads, θ', yl:'Belief density'});
+    let s = Viz.fn(F, x=>pdf(x,pr[0],pr[1]), 0.001, 0.999, 200, 's4 thin') + Viz.fn(F, x=>pdf(x,a,b), 0.001, 0.999, 300, 's1');
+    const mean = a/(a+b); s += '<line class="guide" x1="'+F.X(mean)+'" x2="'+F.X(mean)+'" y1="'+F.Y(0)+'" y2="'+F.Y(ymax)+'"/>' + Viz.text(F.X(mean)+5, F.Y(ymax)+14, 'mean ' + mean.toFixed(2), 'label small');
+    if(reveal) s += '<line class="marker" x1="'+F.X(theta)+'" x2="'+F.X(theta)+'" y1="'+F.Y(0)+'" y2="'+F.Y(ymax)+'"/>' + Viz.text(F.X(theta)+5, F.Y(ymax*0.6), 'true bias 0.70', 'label small');
+    Viz.mount(document.getElementById('beta'), F, s);
+    document.getElementById('beta-r').textContent = h + ' heads and ' + t + ' tails. Posterior Beta(' + a + ', ' + b + '), mean ' + mean.toFixed(3) + '.';
+  }
+  const flip = n => { for(let i=0;i<n;i++) r() < theta ? h++ : t++; draw(); };
+  document.getElementById('f1').addEventListener('click', ()=>flip(1));
+  document.getElementById('f10').addEventListener('click', ()=>flip(10));
+  document.getElementById('fr').addEventListener('click', ()=>{ h = t = 0; reveal = false; draw(); });
+  document.getElementById('fshow').addEventListener('click', ()=>{ reveal = true; draw(); });
+  draw();
+})();
+
+/* Tool 3: Bayesian network by enumeration */
+(function(){
+  const pF = 0.05, pA = 0.15, pS = {'11':0.95,'10':0.80,'01':0.70,'00':0.05}, pV = {'1':0.85,'0':0.03};
+  const ev = {S:null, V:null};
+  const N = {F:[110,60,'Flu'], A:[330,60,'Allergy'], S:[220,220,'Sneezing'], V:[60,220,'Fever']};
+  function post(){
+    let z = 0, f = 0, a = 0, s = 0, v = 0;
+    for(const F of [0,1]) for(const A of [0,1]) for(const S of [0,1]) for(const V of [0,1]){
+      if(ev.S !== null && ev.S !== S) continue; if(ev.V !== null && ev.V !== V) continue;
+      const ps = pS[''+F+A], pv = pV[''+F];
+      const p = (F?pF:1-pF)*(A?pA:1-pA)*(S?ps:1-ps)*(V?pv:1-pv);
+      z += p; if(F) f += p; if(A) a += p; if(S) s += p; if(V) v += p;
+    }
+    return {F:f/z, A:a/z, S:s/z, V:v/z};
+  }
+  function draw(){
+    const P = post(); let s = '<defs><marker id="bh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-ink"/></marker></defs>';
+    [['F','S'],['A','S'],['F','V']].forEach(([a,b])=>{ const [x1,y1] = N[a], [x2,y2] = N[b]; const dx = x2-x1, dy = y2-y1, L = Math.hypot(dx,dy); s += '<line class="flow" x1="'+(x1+dx/L*48)+'" y1="'+(y1+dy/L*38)+'" x2="'+(x2-dx/L*52)+'" y2="'+(y2-dy/L*40)+'" marker-end="url(#bh)"/>'; });
+    Object.entries(N).forEach(([k,[x,y,name]])=>{ const isEv = ev[k] !== null && ev[k] !== undefined; const p = P[k];
+      s += '<rect class="box'+(isEv?' ink':'')+'" x="'+(x-56)+'" y="'+(y-30)+'" width="112" height="60"/>' + '<text class="label'+(isEv?' inv':'')+'" x="'+x+'" y="'+(y-10)+'" text-anchor="middle">'+name+'</text>';
+      s += '<rect class="box" x="'+(x-46)+'" y="'+(y+2)+'" width="92" height="14"/><rect class="bar s1" x="'+(x-46)+'" y="'+(y+2)+'" width="'+(92*p).toFixed(1)+'" height="14"/>' + '<text class="label small'+(isEv?' inv':'')+'" x="'+x+'" y="'+(y+28)+'" text-anchor="middle">'+(p*100).toFixed(1)+'%</text>'; });
+    document.getElementById('bn').innerHTML = s;
+    const tb = document.querySelector('#bn-t tbody'); tb.innerHTML = '';
+    [['P(Flu | evidence)',P.F],['P(Allergy | evidence)',P.A]].forEach(([l,v])=>{ const tr = document.createElement('tr'); tr.innerHTML = '<td></td><td class="num"></td>'; tr.children[0].textContent = l; tr.children[1].textContent = (v*100).toFixed(1)+'%'; tb.appendChild(tr); });
+  }
+  const box = document.getElementById('bn-ev');
+  [['S','Sneezing'],['V','Fever']].forEach(([k,name])=>{ const row = document.createElement('div'); row.className = 'choice-row'; const lab = document.createElement('strong'); lab.textContent = name + ':'; row.appendChild(lab);
+    [['Unknown',null],['Yes',1],['No',0]].forEach(([t,v])=>{ const b = document.createElement('button'); b.className = 'btn small ' + (v===null ? '' : 'ghost'); b.textContent = t; b.addEventListener('click', ()=>{ ev[k] = v; row.querySelectorAll('button').forEach(x=>x.classList.toggle('ghost', x!==b)); draw(); }); row.appendChild(b); });
+    box.appendChild(row); });
+  draw();
+})();
+
+/* Tool 4: naive Bayes */
+(function(){
+  const W = [['free',0.30,0.02],['winner',0.15,0.005],['click',0.25,0.04],['invoice',0.05,0.06],['meeting',0.01,0.12],['lunch',0.01,0.08],['urgent',0.12,0.04],['report',0.02,0.10]];
+  const prior = 0.4, on = new Set(['free','meeting']);
+  const box = document.getElementById('words');
+  W.forEach(([w])=>{ const b = document.createElement('button'); b.type = 'button'; b.textContent = w; b.setAttribute('aria-pressed', on.has(w)); if(on.has(w)) b.classList.add('sel');
+    b.addEventListener('click', ()=>{ on.has(w) ? on.delete(w) : on.add(w); b.classList.toggle('sel'); b.setAttribute('aria-pressed', on.has(w)); draw(); }); box.appendChild(b); });
+  function draw(){
+    const items = [['prior', Math.log(prior/(1-prior))]].concat(W.filter(([w])=>on.has(w)).map(([w,s,h])=>[w, Math.log(s/h)]));
+    const total = items.reduce((a,b)=>a+b[1],0);
+    const F = Viz.frame({w:620, h:60 + items.length*34, pad:[16,20,40,90], x:[-5,8], y:[0, items.length], xt:[-4,-2,0,2,4,6,8], yt:[], xl:'log-odds contribution (toward spam is right)'});
+    let s = '';
+    items.forEach(([w,v],i)=>{ const y = F.Y(items.length - i) + 6, x0 = F.X(0), x1 = F.X(Math.max(-5, Math.min(8, v)));
+      s += '<rect class="bar '+(v>=0?'s2':'s1')+'" x="'+Math.min(x0,x1)+'" y="'+y+'" width="'+Math.abs(x1-x0)+'" height="20"/>' + Viz.text(F.pad[3]-8, y+15, w, 'label', 'end'); });
+    s += '<line class="axis" x1="'+F.X(0)+'" x2="'+F.X(0)+'" y1="'+F.pad[0]+'" y2="'+(F.h-F.pad[2])+'"/>';
+    Viz.mount(document.getElementById('nb'), F, s);
+    const p = 1/(1+Math.exp(-total));
+    const r = document.getElementById('nb-r'); r.innerHTML = '<strong></strong> '; r.querySelector('strong').textContent = (p >= 0.5 ? 'Spam' : 'Not spam') + ': P(spam | words) = ' + (p*100).toFixed(1) + '%.';
+    r.append('Total log-odds ' + total.toFixed(2) + '. Each word adds log(P(word | spam) / P(word | not spam)).');
+  }
+  draw();
+})();
+
+Course.numeric(document.getElementById('ps3'), [
+ {q:'A condition affects 1% of people. A test has 90% sensitivity and 95% specificity. You test positive. What is \\(P(D\\mid +)\\) as a percentage? One decimal place.', ans:15.4, tol:0.15, unit:'%',
+  sol:'<p>\\(P(+) = 0.9(0.01) + 0.05(0.99) = 0.0585\\). \\(P(D\\mid +) = 0.009/0.0585 \\approx 0.154\\), so about 15.4%.</p>'},
+ {q:'\\(P(A) = 0.3\\), \\(P(B\\mid A) = 0.5\\) and \\(P(B\\mid\\neg A) = 0.2\\). What is \\(P(B)\\)?', ans:0.29, tol:0.002,
+  sol:'<p>\\(P(B) = 0.5(0.3) + 0.2(0.7) = 0.15 + 0.14 = 0.29\\).</p>'},
+ {q:'Using the same numbers, what is \\(P(A\\mid B)\\)? Three decimal places.', ans:0.517, tol:0.003,
+  sol:'<p>\\(P(A\\mid B) = 0.15/0.29 \\approx 0.517\\).</p>'},
+ {q:'You start with a \\(\\text{Beta}(1,1)\\) prior and see 7 heads and 3 tails. What is the posterior mean of \\(\\theta\\)? Three decimal places.', ans:0.667, tol:0.003,
+  sol:'<p>Posterior is \\(\\text{Beta}(8, 4)\\). Mean \\(= 8/(8+4) = 0.667\\).</p>'},
+ {q:'An email filter has prior odds of 1 (spam and not spam equally likely). Two words have likelihood ratios \\(P(w\\mid\\text{spam})/P(w\\mid\\text{ham})\\) of 10 and 3. Under naive Bayes, what is \\(P(\\text{spam}\\mid\\text{words})\\)? Three decimal places.', ans:0.968, tol:0.002,
+  sol:'<p>Posterior odds \\(= 1 \\times 10 \\times 3 = 30\\). Probability \\(= 30/(30+1) \\approx 0.968\\).</p>'}
+], 'l3');
+
+Course.quiz(document.getElementById('check'), [
+ {q:'A highly accurate test for a very rare disease returns positive. Why might the chance of disease still be low?', opts:['Tests are never accurate','False positives from the many healthy people outnumber the few true cases','Bayes\' theorem only applies to coins'], a:1, why:'This is the base-rate effect: the prior is so small that false alarms dominate.'},
+ {q:'In a Bayesian network, what does an arrow from Flu to Fever mean?', opts:['Fever causes flu','Flu directly influences the probability of fever','Flu and fever are independent'], a:1, why:'Arrows mean direct influence; each node stores probabilities given its parents.'},
+ {q:'Why is naive Bayes called "naive"?', opts:['It assumes features are independent given the class','It ignores the prior','It cannot learn from data'], a:0, why:'Words in an email are not really independent, but the assumption makes the maths simple and often works well.'}
+], {name:'c3'});
+</script>
+</body></html>

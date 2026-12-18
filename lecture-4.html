@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A free, university-level, self-paced interactive course on the foundations of artificial intelligence: concepts, mathematics, how it works, and expert applications.">
+<title>Lecture 4: Learning from data. Foundations of Artificial Intelligence</title>
+<meta name="claude:search" content="A free, self-paced, university-level course on the foundations of artificial intelligence, with eight lectures from agents and search to neural networks, Transformers and reinforcement learning. Learners read concepts, typeset maths and applications, run interactive labs with live charts, and solve problem sets. Styled like a school workshop poster in putty, blue, red and yellow.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@700&family=Karla:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="assets/vendor/katex/katex.min.css" onload="this.rel='stylesheet'">
+<script defer src="assets/vendor/katex/katex.min.js"></script>
+<script defer src="assets/vendor/katex/auto-render.min.js"></script>
+<link rel="stylesheet" href="assets/css/style.css"></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><div class="crumb"><a href="index.html">Foundations of Artificial Intelligence</a> <span class="muted">/</span> Lecture 4</div><nav class="topnav" aria-label="Course"><a href="syllabus.html">Syllabus</a><a href="glossary.html">Glossary</a></nav><div class="progressbar" aria-label="Course progress"><span></span></div><span data-pct class="muted"></span></div></header>
+<main id="main">
+<div class="wrap lecture">
+<h1><span class="kicker code learn">L4</span> Learning from data</h1>
+<p class="meta">Lecture 4 of 8, about 90 minutes. New term? See the <a href="glossary.html">glossary</a>.</p>
+<p><span id="path-badge" class="pill"></span></p>
+<div class="callout tip" id="review-box" hidden><strong>Quick review path.</strong> Run gradient descent in the regression lab, try the overfitting slider, then do the problem set.</div>
+
+<div class="objectives card">
+  <h2>By the end of this lecture you can</h2>
+  <ol>
+    <li>Distinguish supervised, unsupervised and reinforcement learning.</li>
+    <li>Fit a linear model by minimising mean squared error, and compute its gradients.</li>
+    <li>Explain gradient descent and the effect of the learning rate.</li>
+    <li>Recognise underfitting and overfitting, and use validation data to choose model complexity.</li>
+    <li>Run k-means clustering by hand.</li>
+  </ol>
+</div>
+<nav class="toc" aria-label="In this lecture"><a href="#p1">1. Concepts</a><a href="#p2">2. Mathematics</a><a href="#p3">3. How it works</a><a href="#p4">4. Applications</a><a href="#ps">Problem set</a></nav>
+
+<h2>The hook</h2>
+<div class="card"><p>Nobody can write down the rules that turn a house's size, location and age into its price, or the pixels of a photo into "cat". Machine learning flips the approach: show the computer many examples with answers, choose a model with adjustable numbers called <strong>parameters</strong>, and let an algorithm tune them until the model's mistakes are as small as possible. Every system in the rest of this course, including large language models, is trained this way.</p></div>
+
+<section id="p1">
+<h2>Part 1. Concepts: three ways to learn</h2>
+<div class="infogrid">
+  <div class="card"><span class="code">x → y</span><strong>Supervised learning</strong><p>Learn from labelled examples: inputs with the right answers. Regression predicts a number (price); classification predicts a category (spam or not).</p></div>
+  <div class="card"><span class="code">x → ?</span><strong>Unsupervised learning</strong><p>Find structure in unlabelled data: clusters of similar customers, or a compressed summary of the data.</p></div>
+  <div class="card"><span class="code">s, a → r</span><strong>Reinforcement learning</strong><p>Learn by acting and receiving rewards, without being told the right action (Lecture 8).</p></div>
+</div>
+
+<h3>The machine-learning workflow</h3>
+<svg id="pipe" class="figure" viewBox="0 0 900 170" role="img" aria-label="Workflow: collect data, split into training, validation and test sets, train, tune on validation, evaluate once on test, deploy and monitor"></svg>
+<p>The golden rule: <strong>the test set is touched once</strong>, at the very end. If you tune your model on it, its score no longer predicts how the model will do on new data.</p>
+</section>
+
+<section id="p2">
+<h2>Part 2. The mathematics</h2>
+<h3>A model, a loss and a gradient</h3>
+<p>Start with the simplest model, a straight line with two parameters, weight \(w\) and bias \(b\):</p>
+$$\hat{y} = w x + b$$
+<p>The <strong>loss</strong> measures how wrong the model is. For regression we use the <strong>mean squared error</strong> over \(n\) examples:</p>
+$$J(w,b) = \frac{1}{n}\sum_{i=1}^{n}\big(\hat{y}_i - y_i\big)^2$$
+<p>The <strong>gradient</strong> says which way is uphill on the loss surface. Using the chain rule:</p>
+$$\frac{\partial J}{\partial w} = \frac{2}{n}\sum_{i=1}^{n}(\hat{y}_i - y_i)\,x_i \qquad \frac{\partial J}{\partial b} = \frac{2}{n}\sum_{i=1}^{n}(\hat{y}_i - y_i)$$
+<p><strong>Gradient descent</strong> steps downhill, scaled by the <strong>learning rate</strong> \(\eta\):</p>
+$$w \leftarrow w - \eta\,\frac{\partial J}{\partial w} \qquad b \leftarrow b - \eta\,\frac{\partial J}{\partial b}$$
+<div class="plain card"><strong>In plain words.</strong> Imagine standing on a foggy hillside and wanting to reach the valley. You feel which way the ground slopes and take a small step down. Too small a step and you take forever; too big and you overshoot and may climb the other side. Every neural network is trained with this idea, just with millions or billions of parameters instead of two.</div>
+<p>For linear regression there is also a closed-form answer, the <strong>normal equation</strong> \(\theta = (X^{\top}X)^{-1}X^{\top}y\), but gradient descent is what scales to big models.</p>
+
+<h3>Generalisation: bias and variance</h3>
+<p>We care about error on <em>new</em> data. For squared loss, the expected error splits into three parts:</p>
+$$\mathbb{E}\big[(y - \hat{f}(x))^2\big] = \underbrace{\text{Bias}^2}_{\text{too simple}} + \underbrace{\text{Variance}}_{\text{too sensitive}} + \underbrace{\sigma^2}_{\text{noise}}$$
+<p>A model that is too simple <strong>underfits</strong> (high bias). One that is too flexible <strong>overfits</strong>: it memorises noise in the training data (high variance). Regularisation, more data and validation-based model choice keep the balance.</p>
+
+<h3>Unsupervised: k-means</h3>
+<p>k-means places \(k\) centres \(\mu_1,\dots,\mu_k\) to minimise the total squared distance from each point to its nearest centre:</p>
+$$J = \sum_{i=1}^{n} \big\lVert x_i - \mu_{c(i)} \big\rVert^2$$
+<p>It alternates two steps until nothing changes: <strong>assign</strong> each point to its nearest centre, then <strong>update</strong> each centre to the mean of its points.</p>
+</section>
+
+<section id="p3">
+<h2>Part 3. How it works</h2>
+<h3>Lab 1: fit a line by gradient descent</h3>
+<p>Click on the chart to add data points. Drag the sliders to fit the line yourself, then let gradient descent do it. The red lines are the errors (residuals) being squared. The right-hand chart shows the loss surface: darker means lower loss, and the dots trace the path gradient descent takes.</p>
+<div class="card tool">
+  <div class="grid g2">
+    <div><svg id="reg" role="img" aria-label="Scatter plot with a fitted line and residuals. Click to add points."></svg></div>
+    <div><canvas id="surf" width="420" height="320" aria-label="Loss surface over weight and bias with the gradient descent path"></canvas><p class="meta">Loss surface: weight across, bias up.</p></div>
+  </div>
+  <div class="grid g3" id="reg-sl"></div>
+  <div class="actions"><button class="btn" id="gd1">One step</button><button class="btn ghost" id="gd50">Run 100 steps</button><button class="btn ghost" id="gdbest">Jump to best fit</button><button class="btn ghost" id="gdreset">Reset data</button></div>
+  <div class="result" id="reg-r" aria-live="polite"></div>
+  <svg id="losscurve" class="chart" role="img" aria-label="Loss against gradient descent step"></svg>
+</div>
+
+<h3>Lab 2: underfitting and overfitting</h3>
+<p>Twelve noisy training points come from a smooth curve. Increase the polynomial degree. Training error keeps falling, but error on new test data falls and then rises. The best model is at the bottom of the test-error curve.</p>
+<div class="card tool">
+  <div class="grid g2">
+    <div><svg id="poly" role="img" aria-label="Polynomial fit to training points"></svg><p class="legend"><span class="key s1"></span>Training points <span class="key s4"></span>Test points (hollow)</p></div>
+    <div><svg id="bv" role="img" aria-label="Training and test error against polynomial degree"></svg><p class="legend"><span class="key s1"></span>Training error <span class="key s2"></span>Test error</p></div>
+  </div>
+  <div id="poly-sl"></div>
+  <div class="result" id="poly-r" aria-live="polite"></div>
+</div>
+
+<h3>Lab 3: k-means clustering</h3>
+<p>Choose \(k\), then step through the algorithm. Each step either reassigns points or moves the centres. Watch the total squared distance \(J\) fall.</p>
+<div class="card tool">
+  <svg id="km" role="img" aria-label="Scatter of points coloured by cluster with centres"></svg>
+  <div id="km-sl"></div>
+  <div class="actions"><button class="btn" id="km-step">Step</button><button class="btn ghost" id="km-run">Run to the end</button><button class="btn ghost" id="km-new">New random start</button></div>
+  <div class="result" id="km-r" aria-live="polite"></div>
+</div>
+<div data-role="engineer" class="callout role"><strong>For engineers:</strong> scale your features before gradient descent (subtract the mean, divide by the standard deviation). Unscaled inputs stretch the loss surface into a long thin valley, and descent zig-zags slowly along it.</div>
+<div data-role="student" class="callout role"><strong>For students:</strong> in Lab 1, set the learning rate to its maximum and run. The loss explodes. You have found divergence, the reason learning-rate schedules exist.</div>
+<div data-role="professional" class="callout role"><strong>For managers and policy professionals:</strong> ask any vendor how the model was validated, on what data, and whether the test set was kept separate. A model that scores 99% on its own training data may tell you nothing about your customers.</div>
+</section>
+
+<section id="p4">
+<h2>Part 4. Applications: from foundational to expert</h2>
+<ol class="ladder">
+  <li><span class="lvl">Foundational</span><div><strong>Prices and simple forecasts</strong><p>Linear regression estimates house prices, sales or energy use from a few features. Its weights are easy to explain, which is why it is still common in economics and policy.</p></div></li>
+  <li><span class="lvl">Intermediate</span><div><strong>Demand forecasting and customer segments</strong><p>Retailers forecast demand per product and store; k-means and related methods group customers by behaviour for marketing and service design.</p></div></li>
+  <li><span class="lvl">Advanced</span><div><strong>Clinical and credit risk models</strong><p>Regularised regression and careful validation predict hospital readmission or loan default. Here generalisation, calibration and fairness checks matter as much as accuracy.</p></div></li>
+  <li><span class="lvl">Expert</span><div><strong>Scaling laws for foundation models</strong><p>Researchers found that a language model's test loss falls smoothly, as a power law, as parameters, data and compute grow (Kaplan and colleagues, 2020). Later work (Hoffmann and colleagues, 2022) showed many models were under-trained, and that data should grow roughly in step with model size. These curves are used to plan training runs costing millions before they start.</p></div></li>
+</ol>
+</section>
+
+<h2>Key facts to remember</h2>
+<div class="card table-wrap"><table>
+<tr><th>Topic</th><th>What to remember</th></tr>
+<tr><td><strong>Three paradigms</strong></td><td>Supervised (labelled examples), unsupervised (structure without labels), reinforcement (rewards from acting).</td></tr>
+<tr><td><strong>Mean squared error</strong></td><td>\(J = \frac{1}{n}\sum(\hat{y}_i - y_i)^2\).</td></tr>
+<tr><td><strong>Gradients for a line</strong></td><td>\(\partial J/\partial w = \frac{2}{n}\sum(\hat{y}_i-y_i)x_i\); \(\partial J/\partial b = \frac{2}{n}\sum(\hat{y}_i-y_i)\).</td></tr>
+<tr><td><strong>Gradient descent</strong></td><td>\(\theta \leftarrow \theta - \eta\nabla J\). Too large a learning rate diverges; too small is slow.</td></tr>
+<tr><td><strong>Data splits</strong></td><td>Train to fit, validate to tune, test once at the end.</td></tr>
+<tr><td><strong>Over and underfitting</strong></td><td>Underfit: high bias, poor on train and test. Overfit: high variance, great on train, poor on test.</td></tr>
+<tr><td><strong>k-means</strong></td><td>Repeat: assign each point to the nearest centre, move each centre to its points' mean. Minimises within-cluster squared distance.</td></tr>
+</table></div>
+
+<section id="ps">
+<h2>Problem set 4</h2>
+<p>Problems 1 to 4 use the data points \((1, 2)\), \((2, 4)\), \((3, 5)\) and the model \(\hat{y} = 2x + 0\).</p>
+<div id="ps4"></div>
+<h3>Concept check</h3>
+<div id="check"></div>
+</section>
+
+<h2>Key takeaways</h2>
+<div class="card"><ul class="takeaways">
+  <li>Learning means choosing parameters that minimise a loss on examples.</li>
+  <li>Gradient descent follows the negative gradient; the learning rate sets the step size.</li>
+  <li>The goal is generalisation: judge models on data they have not seen.</li>
+  <li>Unsupervised methods such as k-means find structure without labels.</li>
+</ul></div>
+<h3>Further reading</h3>
+<ul>
+  <li><a href="https://www.statlearning.com/" target="_blank" rel="noopener">James, Witten, Hastie and Tibshirani, An Introduction to Statistical Learning (free PDF)</a></li>
+  <li><a href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">Kaplan and colleagues (2020). Scaling Laws for Neural Language Models</a></li>
+  <li><a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">Hoffmann and colleagues (2022). Training Compute-Optimal Large Language Models</a></li>
+</ul>
+<p class="noprint"><button class="btn" id="complete">Mark lecture complete</button></p>
+<div class="lesson-nav noprint" id="lesson-nav"></div>
+</div>
+</main>
+<footer><div class="wrap"><p>Foundations of Artificial Intelligence, a self-paced university-level course by Prajindra. Content current as of December 2026. Original material, licensed CC BY 4.0.</p></div></footer>
+<script src="assets/js/core.js"></script><script src="assets/js/viz.js"></script><script src="assets/js/course.js"></script>
+<script>
+Course.init(COURSE); Course.lecture('l4');
+
+/* Workflow diagram */
+(function(){
+  const steps = [['Collect','labelled data'],['Split','70 / 15 / 15'],['Train','fit on training set'],['Tune','check on validation'],['Test','once, at the end'],['Deploy','and monitor drift']];
+  let s = '<defs><marker id="pa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-ink"/></marker></defs>';
+  steps.forEach((st,i)=>{ const x = 10 + i*150; s += '<rect class="box'+(i===4?' ink':'')+'" x="'+x+'" y="30" width="122" height="80"/>' + '<text class="label big'+(i===4?' inv':'')+'" x="'+(x+61)+'" y="66" text-anchor="middle">'+st[0]+'</text>' + '<text class="label small'+(i===4?' inv':'')+'" x="'+(x+61)+'" y="90" text-anchor="middle">'+st[1]+'</text>';
+    if(i<5) s += '<path class="flow" d="M'+(x+124)+' 70 L'+(x+148)+' 70" marker-end="url(#pa)"/>'; });
+  s += '<path class="guide" d="M531 112 L531 140 L381 140 L381 112"/>' + Viz.text(456, 160, 'repeat until good', 'label small', 'middle');
+  document.getElementById('pipe').innerHTML = s;
+})();
+
+/* Lab 1: regression + gradient descent */
+(function(){
+  const base = [[1,2.2],[2,2.9],[3,4.1],[4,4.4],[5,5.6],[6,5.9],[7,7.4],[8,7.6]];
+  let pts = base.map(p=>p.slice()), w = 0, b = 6, eta = 0.03, trail = [[w,b]], losses = [];
+  const mse = (w,b)=>pts.reduce((s,[x,y])=>s+(w*x+b-y)**2,0)/pts.length;
+  const grad = ()=>{ let gw = 0, gb = 0; pts.forEach(([x,y])=>{ const e = w*x+b-y; gw += e*x; gb += e; }); return [2*gw/pts.length, 2*gb/pts.length]; };
+  const wrap = document.getElementById('reg-sl');
+  const sw = Viz.slider(wrap, 'Weight w', -1, 3, 0.01, w, v=>v.toFixed(2), v=>{ w = v; trail = [[w,b]]; losses = []; draw(); });
+  const sb = Viz.slider(wrap, 'Bias b', -4, 8, 0.01, b, v=>v.toFixed(2), v=>{ b = v; trail = [[w,b]]; losses = []; draw(); });
+  Viz.slider(wrap, 'Learning rate η', 0.001, 0.045, 0.001, eta, v=>v.toFixed(3), v=>{ eta = v; });
+  const F = Viz.frame({w:460, h:340, x:[0,10], y:[0,10], xt:[0,2,4,6,8,10], yt:[0,2,4,6,8,10], xl:'x', yl:'y'});
+  const svg = document.getElementById('reg');
+  svg.addEventListener('click', e=>{ const r = svg.getBoundingClientRect(); const sx = F.w/r.width; const [x,y] = F.inv((e.clientX-r.left)*sx, (e.clientY-r.top)*sx); if(x>0&&x<10&&y>0&&y<10){ pts.push([x,y]); losses = []; trail = [[w,b]]; draw(); } });
+  const cv = document.getElementById('surf'), ctx = cv.getContext('2d');
+  const WR = [-1,3], BR = [-4,8];
+  function surface(){
+    const ink = Course.token('--color-accent'), paper = Course.token('--color-paper-3'), line = Course.token('--color-ink');
+    ctx.fillStyle = paper; ctx.fillRect(0,0,cv.width,cv.height);
+    const N = 70, cw = cv.width/N, ch = cv.height/N; let lo = Infinity, hi = 0; const L = [];
+    for(let i=0;i<N;i++){ L[i] = []; for(let j=0;j<N;j++){ const ww = WR[0]+(i+.5)/N*(WR[1]-WR[0]), bb = BR[1]-(j+.5)/N*(BR[1]-BR[0]); const v = Math.log(1+mse(ww,bb)); L[i][j] = v; lo = Math.min(lo,v); hi = Math.max(hi,v); } }
+    ctx.fillStyle = ink;
+    for(let i=0;i<N;i++) for(let j=0;j<N;j++){ const t = 1-(L[i][j]-lo)/(hi-lo); ctx.globalAlpha = Math.round(t*8)/8*0.85; ctx.fillRect(i*cw, j*ch, cw+0.6, ch+0.6); }
+    ctx.globalAlpha = 1;
+    const P = ([ww,bb])=>[(ww-WR[0])/(WR[1]-WR[0])*cv.width, (BR[1]-bb)/(BR[1]-BR[0])*cv.height];
+    ctx.strokeStyle = line; ctx.lineWidth = 2; ctx.beginPath(); trail.forEach((p,i)=>{ const [x,y] = P(p); i ? ctx.lineTo(x,y) : ctx.moveTo(x,y); }); ctx.stroke();
+    ctx.fillStyle = Course.token('--color-accent-3'); trail.forEach(p=>{ const [x,y] = P(p); ctx.beginPath(); ctx.arc(x,y,3,0,7); ctx.fill(); ctx.stroke(); });
+    const [cx,cy] = P([w,b]); ctx.fillStyle = Course.token('--color-accent-2'); ctx.beginPath(); ctx.arc(cx,cy,7,0,7); ctx.fill(); ctx.stroke();
+  }
+  function draw(){
+    let s = '';
+    pts.forEach(([x,y])=>{ s += '<line class="resid" x1="'+F.X(x)+'" x2="'+F.X(x)+'" y1="'+F.Y(y)+'" y2="'+F.Y(Math.max(-1,Math.min(11,w*x+b)))+'"/>'; });
+    s += '<clipPath id="rc"><rect x="'+F.pad[3]+'" y="'+F.pad[0]+'" width="'+F.iw+'" height="'+F.ih+'"/></clipPath><g clip-path="url(#rc)">' + Viz.fn(F, x=>w*x+b, 0, 10, 2, 's1') + '</g>';
+    pts.forEach(([x,y])=>{ s += Viz.dot(F, x, y, 's4', 5); });
+    Viz.mount(svg, F, s); surface();
+    const L = mse(w,b);
+    document.getElementById('reg-r').textContent = 'Line: ŷ = ' + w.toFixed(2) + 'x + ' + b.toFixed(2) + '. Mean squared error J = ' + (isFinite(L) ? L.toFixed(3) : 'overflow') + ' over ' + pts.length + ' points.';
+    const lmax = Math.max(1, ...losses.filter(v=>isFinite(v)&&v<1e6));
+    const C2 = Viz.frame({w:680, h:220, x:[0, Math.max(10, losses.length)], y:[0, lmax], xt:[0, Math.round(Math.max(10,losses.length)/2), Math.max(10,losses.length)], yt:[0, +(lmax/2).toFixed(2), +lmax.toFixed(2)], xl:'Gradient descent step', yl:'Loss J'});
+    Viz.mount(document.getElementById('losscurve'), C2, losses.length ? Viz.path(C2, losses.map((v,i)=>[i+1, Math.min(v, lmax)]), 's1') : Viz.text(C2.pad[3]+12, 40, 'Run gradient descent to see the loss fall.', 'label small'));
+  }
+  const step = ()=>{ const [gw,gb] = grad(); w -= eta*gw; b -= eta*gb; if(!isFinite(w)||Math.abs(w)>1e6){ w = 0; b = 6; } trail.push([w,b]); losses.push(mse(w,b)); sw.value = w; sb.value = b; sw.sync(); sb.sync(); };
+  document.getElementById('gd1').addEventListener('click', ()=>{ step(); draw(); });
+  document.getElementById('gd50').addEventListener('click', ()=>{ for(let i=0;i<100;i++) step(); draw(); });
+  document.getElementById('gdbest').addEventListener('click', ()=>{ const n = pts.length, mx = pts.reduce((s,p)=>s+p[0],0)/n, my = pts.reduce((s,p)=>s+p[1],0)/n; let sxy = 0, sxx = 0; pts.forEach(([x,y])=>{ sxy += (x-mx)*(y-my); sxx += (x-mx)**2; }); w = sxx ? sxy/sxx : 0; b = my - w*mx; trail.push([w,b]); losses.push(mse(w,b)); sw.value = w; sb.value = b; sw.sync(); sb.sync(); draw(); });
+  document.getElementById('gdreset').addEventListener('click', ()=>{ pts = base.map(p=>p.slice()); w = 0; b = 6; trail = [[w,b]]; losses = []; sw.value = w; sb.value = b; sw.sync(); sb.sync(); draw(); });
+  draw();
+})();
+
+/* Lab 2: polynomial over/underfitting */
+(function(){
+  const r = Viz.rng(42), f = x=>Math.sin(2.6*x)+0.3*x;
+  const train = [], test = [];
+  for(let i=0;i<12;i++){ const x = -1 + 2*(i+0.5)/12 + (r()-0.5)*0.08; train.push([x, f(x)+0.28*Viz.gauss(r)]); }
+  for(let i=0;i<60;i++){ const x = -1 + 2*r(); test.push([x, f(x)+0.28*Viz.gauss(r)]); }
+  function fit(d){
+    const n = d+1, A = Array.from({length:n},()=>new Array(n+1).fill(0));
+    train.forEach(([x,y])=>{ for(let i=0;i<n;i++){ for(let j=0;j<n;j++) A[i][j] += Math.pow(x,i+j); A[i][n] += Math.pow(x,i)*y; } });
+    for(let i=0;i<n;i++) A[i][i] += 1e-9;
+    for(let c=0;c<n;c++){ let p = c; for(let i=c+1;i<n;i++) if(Math.abs(A[i][c])>Math.abs(A[p][c])) p = i; [A[c],A[p]] = [A[p],A[c]];
+      for(let i=0;i<n;i++){ if(i===c) continue; const m = A[i][c]/A[c][c]; for(let j=c;j<=n;j++) A[i][j] -= m*A[c][j]; } }
+    const co = A.map((row,i)=>row[n]/row[i]);
+    return x=>co.reduce((s,c,i)=>s+c*Math.pow(x,i),0);
+  }
+  const err = (g,D)=>D.reduce((s,[x,y])=>s+(g(x)-y)**2,0)/D.length;
+  const curve = []; for(let d=1; d<=11; d++){ const g = fit(d); curve.push([d, err(g,train), err(g,test)]); }
+  let deg = 1;
+  Viz.slider(document.getElementById('poly-sl'), 'Polynomial degree', 1, 11, 1, deg, null, v=>{ deg = v; draw(); });
+  function draw(){
+    const g = fit(deg), F = Viz.frame({w:460, h:320, x:[-1,1], y:[-2.5,2.5], xt:[-1,-.5,0,.5,1], yt:[-2,-1,0,1,2], xl:'x', yl:'y'});
+    let s = '';
+    test.forEach(([x,y])=>{ s += Viz.dot(F, x, y, 'hollow', 3.5); });
+    s += '<clipPath id="pc"><rect x="'+F.pad[3]+'" y="'+F.pad[0]+'" width="'+F.iw+'" height="'+F.ih+'"/></clipPath><g clip-path="url(#pc)">' + Viz.fn(F, f, -1, 1, 120, 's3 thin') + Viz.fn(F, g, -1, 1, 300, 's1') + '</g>';
+    train.forEach(([x,y])=>{ s += Viz.dot(F, x, y, 's1', 5); });
+    Viz.mount(document.getElementById('poly'), F, s);
+    const ymax = 1.2;
+    const B = Viz.frame({w:460, h:320, x:[1,11], y:[0,ymax], xt:[1,3,5,7,9,11], yt:[0,.4,.8,1.2], xl:'Polynomial degree', yl:'Mean squared error'});
+    let t = Viz.path(B, curve.map(c=>[c[0], Math.min(c[1],ymax)]), 's1') + Viz.path(B, curve.map(c=>[c[0], Math.min(c[2],ymax)]), 's2');
+    t += '<line class="marker" x1="'+B.X(deg)+'" x2="'+B.X(deg)+'" y1="'+B.Y(0)+'" y2="'+B.Y(ymax)+'"/>';
+    const best = curve.reduce((a,c)=>c[2]<a[2]?c:a);
+    t += Viz.dot(B, best[0], best[2], 's2', 6) + Viz.text(B.X(best[0])+8, B.Y(best[2])-10, 'best on test data', 'label small');
+    Viz.mount(document.getElementById('bv'), B, t);
+    const c = curve[deg-1], verdict = deg < best[0]-1 ? 'Underfitting: too simple to follow the curve.' : deg > best[0]+2 ? 'Overfitting: it chases the noise in the training points.' : 'About right: close to the lowest test error.';
+    const res = document.getElementById('poly-r'); res.innerHTML = '<strong></strong> '; res.querySelector('strong').textContent = verdict; res.append('Training error ' + c[1].toFixed(3) + ', test error ' + c[2].toFixed(3) + '. The dashed curve is the true function.');
+  }
+  draw();
+})();
+
+/* Lab 3: k-means */
+(function(){
+  const r = Viz.rng(5), P = [];
+  [[2.5,7],[7,7.5],[5,2.5]].forEach(([cx,cy])=>{ for(let i=0;i<40;i++) P.push([cx+Viz.gauss(r)*0.9, cy+Viz.gauss(r)*0.9]); });
+  let k = 3, C = [], A = [], phase = 'assign', it = 0; let rr = Viz.rng(11);
+  const cls = ['s1','s2','s3','s4','hollow'];
+  const init = ()=>{ C = []; for(let i=0;i<k;i++) C.push(P[Math.floor(rr()*P.length)].slice()); A = P.map(()=>-1); phase = 'assign'; it = 0; draw('Random centres placed. Press Step to assign points.'); };
+  Viz.slider(document.getElementById('km-sl'), 'Number of clusters k', 2, 5, 1, k, null, v=>{ k = v; init(); });
+  const J = ()=>P.reduce((s,p,i)=>A[i]<0?s:s+(p[0]-C[A[i]][0])**2+(p[1]-C[A[i]][1])**2,0);
+  function step(){
+    if(phase==='assign'){ let ch = 0; P.forEach((p,i)=>{ let bi = 0, bd = Infinity; C.forEach((c,j)=>{ const d = (p[0]-c[0])**2+(p[1]-c[1])**2; if(d<bd){ bd = d; bi = j; } }); if(A[i]!==bi){ ch++; A[i] = bi; } }); phase = 'update'; it++; return ch ? 'Assigned each point to its nearest centre (' + ch + ' changed).' : 'Converged: no point changed cluster.'; }
+    C = C.map((c,j)=>{ const m = P.filter((_,i)=>A[i]===j); return m.length ? [m.reduce((s,p)=>s+p[0],0)/m.length, m.reduce((s,p)=>s+p[1],0)/m.length] : c; }); phase = 'assign'; return 'Moved each centre to the mean of its points.';
+  }
+  function draw(msg){
+    const F = Viz.frame({w:680, h:360, x:[0,10], y:[0,10], xt:[0,5,10], yt:[0,5,10]}); let s = '';
+    P.forEach((p,i)=>{ s += Viz.dot(F, p[0], p[1], A[i]<0 ? 'hollow' : cls[A[i]], 4); });
+    C.forEach((c,j)=>{ const x = F.X(c[0]), y = F.Y(c[1]); s += '<rect class="bar '+cls[j]+'" x="'+(x-9)+'" y="'+(y-9)+'" width="18" height="18" stroke-width="3"/>'; });
+    Viz.mount(document.getElementById('km'), F, s);
+    document.getElementById('km-r').textContent = msg + ' Iteration ' + it + '. Total squared distance J = ' + (A[0] < 0 ? 'not yet computed' : J().toFixed(1)) + '.';
+  }
+  document.getElementById('km-step').addEventListener('click', ()=>draw(step()));
+  document.getElementById('km-run').addEventListener('click', ()=>{ let m = ''; for(let i=0;i<60;i++){ m = step(); if(m.startsWith('Converged')) break; } draw(m); });
+  document.getElementById('km-new').addEventListener('click', ()=>{ rr = Viz.rng(Math.floor(Math.random()*1e6)+1); init(); });
+  init();
+})();
+
+Course.numeric(document.getElementById('ps4'), [
+ {q:'What is the mean squared error of \\(\\hat{y} = 2x\\) on the three points? Three decimal places.', ans:0.333, tol:0.002,
+  sol:'<p>Predictions 2, 4, 6. Errors \\(\\hat{y}-y\\): 0, 0, 1. \\(J = (0 + 0 + 1)/3 \\approx 0.333\\).</p>'},
+ {q:'What is \\(\\partial J/\\partial w\\) at \\(w = 2, b = 0\\)?', ans:2, tol:0.005,
+  sol:'<p>\\(\\frac{2}{3}\\sum(\\hat{y}_i - y_i)x_i = \\frac{2}{3}(0\\cdot1 + 0\\cdot2 + 1\\cdot3) = 2\\).</p>'},
+ {q:'What is \\(\\partial J/\\partial b\\) at the same point? Three decimal places.', ans:0.667, tol:0.003,
+  sol:'<p>\\(\\frac{2}{3}(0 + 0 + 1) \\approx 0.667\\).</p>'},
+ {q:'Take one gradient-descent step with learning rate \\(\\eta = 0.1\\). What is the new value of \\(w\\)?', ans:1.8, tol:0.002,
+  sol:'<p>\\(w \\leftarrow 2 - 0.1 \\times 2 = 1.8\\). The slope was too steep for the last point, so it is reduced.</p>'},
+ {q:'A cluster contains the points \\((1, 2)\\), \\((3, 4)\\) and \\((5, 0)\\). In the k-means update step, what is the x-coordinate of its new centre?', ans:3, tol:0.005,
+  sol:'<p>The centre moves to the mean: \\(x = (1+3+5)/3 = 3\\), \\(y = (2+4+0)/3 = 2\\).</p>'}
+], 'l4');
+
+Course.quiz(document.getElementById('check'), [
+ {q:'A model scores very well on training data but badly on new data. This is:', opts:['Underfitting','Overfitting','Unsupervised learning'], a:1, why:'Overfitting: the model memorised noise in the training set (high variance).'},
+ {q:'What happens if the learning rate is far too large?', opts:['Training becomes slower but more accurate','Gradient descent can overshoot and diverge','Nothing changes'], a:1, why:'Big steps jump past the minimum and can make the loss grow without limit.'},
+ {q:'Why should the test set be used only once, at the end?', opts:['It is too big to use often','Tuning on it makes its score an over-optimistic estimate of real performance','Test data is unlabelled'], a:1, why:'Any choice made by looking at test results leaks information, so the score no longer reflects truly unseen data.'}
+], {name:'c4'});
+</script>
+</body></html>
