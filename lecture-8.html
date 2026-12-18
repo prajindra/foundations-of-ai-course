@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A free, university-level, self-paced interactive course on the foundations of artificial intelligence: concepts, mathematics, how it works, and expert applications.">
+<title>Lecture 8: Reinforcement learning and the frontier. Foundations of Artificial Intelligence</title>
+<meta name="claude:search" content="A free, self-paced, university-level course on the foundations of artificial intelligence, with eight lectures from agents and search to neural networks, Transformers and reinforcement learning. Learners read concepts, typeset maths and applications, run interactive labs with live charts, and solve problem sets. Styled like a school workshop poster in putty, blue, red and yellow.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@700&family=Karla:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="assets/vendor/katex/katex.min.css" onload="this.rel='stylesheet'">
+<script defer src="assets/vendor/katex/katex.min.js"></script>
+<script defer src="assets/vendor/katex/auto-render.min.js"></script>
+<link rel="stylesheet" href="assets/css/style.css"></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><div class="crumb"><a href="index.html">Foundations of Artificial Intelligence</a> <span class="muted">/</span> Lecture 8</div><nav class="topnav" aria-label="Course"><a href="syllabus.html">Syllabus</a><a href="glossary.html">Glossary</a></nav><div class="progressbar" aria-label="Course progress"><span></span></div><span data-pct class="muted"></span></div></header>
+<main id="main">
+<div class="wrap lecture">
+<h1><span class="kicker code make">L8</span> Reinforcement learning and the frontier</h1>
+<p class="meta">Lecture 8 of 8, about 90 minutes. New term? See the <a href="glossary.html">glossary</a>.</p>
+<p><span id="path-badge" class="pill"></span></p>
+<div class="callout tip" id="review-box" hidden><strong>Quick review path.</strong> Train the gridworld agent, do the capstone activity, then the problem set.</div>
+
+<div class="objectives card">
+  <h2>By the end of this lecture you can</h2>
+  <ol>
+    <li>Describe a problem as a Markov decision process with states, actions, rewards and a discount factor.</li>
+    <li>Compute discounted returns and apply the Bellman equation and the Q-learning update.</li>
+    <li>Explain the exploration and exploitation trade-off.</li>
+    <li>Explain how reinforcement learning from human feedback shapes chat models, and name the main limits and risks of today's AI.</li>
+    <li>Choose a suitable AI technique for a new problem, drawing on the whole course.</li>
+  </ol>
+</div>
+<nav class="toc" aria-label="In this lecture"><a href="#p1">1. Concepts</a><a href="#p2">2. Mathematics</a><a href="#p3">3. How it works</a><a href="#p4">4. Applications</a><a href="#p5">5. Capstone</a><a href="#ps">Problem set</a></nav>
+
+<h2>The hook</h2>
+<div class="card"><p>Nobody gave AlphaGo Zero a single human game. It was told only the rules and whether it won or lost, played millions of games against itself, and became stronger than any human or earlier program. Learning from rewards, rather than from labelled answers, is reinforcement learning. The same idea now fine-tunes chat assistants and trains models to reason.</p></div>
+
+<section id="p1">
+<h2>Part 1. Concepts: learning from consequences</h2>
+<svg id="rl" class="figure" viewBox="0 0 640 230" role="img" aria-label="The reinforcement learning loop: the agent takes an action, the environment returns a new state and a reward"></svg>
+<div class="infogrid">
+  <div class="card"><span class="code">s</span><strong>State</strong><p>What the agent observes about the situation now.</p></div>
+  <div class="card"><span class="code">a</span><strong>Action</strong><p>What it chooses to do.</p></div>
+  <div class="card"><span class="code">r</span><strong>Reward</strong><p>A number saying how good the immediate result was. Often delayed or rare: a win only at the end of a game.</p></div>
+  <div class="card"><span class="code">π(a | s)</span><strong>Policy</strong><p>The agent's strategy: which action to take in each state.</p></div>
+  <div class="card"><span class="code">V(s), Q(s, a)</span><strong>Value</strong><p>How much total future reward to expect from a state, or from taking an action in a state.</p></div>
+  <div class="card"><span class="code">ε</span><strong>Exploration</strong><p>Trying actions that might be better, instead of always exploiting what already looks best.</p></div>
+</div>
+</section>
+
+<section id="p2">
+<h2>Part 2. The mathematics</h2>
+<h3>Markov decision processes and returns</h3>
+<p>A <strong>Markov decision process</strong> is a tuple \((S, A, P, R, \gamma)\): states, actions, transition probabilities \(P(s' \mid s, a)\), rewards and a <strong>discount factor</strong> \(0 \le \gamma < 1\). The agent maximises the expected <strong>return</strong>:</p>
+$$G_t = r_{t+1} + \gamma r_{t+2} + \gamma^2 r_{t+3} + \dots = \sum_{k=0}^{\infty}\gamma^k r_{t+k+1}$$
+<p>For a constant reward of 1 forever, \(G = 1/(1-\gamma)\). With \(\gamma = 0.9\) that is 10: the agent effectively looks about ten steps ahead.</p>
+<div class="card tool">
+  <div id="g-sl"></div>
+  <svg id="disc" class="chart" role="img" aria-label="Weight of each future reward under the discount factor"></svg>
+  <div class="result" id="g-r" aria-live="polite"></div>
+</div>
+
+<h3>The Bellman optimality equation</h3>
+<p>The value of a state is the best action's immediate reward plus the discounted value of where it leads:</p>
+$$V^{*}(s) = \max_{a}\sum_{s'} P(s' \mid s, a)\Big[R(s, a, s') + \gamma V^{*}(s')\Big]$$
+<p>If the model \(P\) is known, repeatedly applying this equation (value iteration) finds \(V^*\). Usually it is not known, so the agent learns from experience.</p>
+
+<h3>Q-learning</h3>
+<p>After taking action \(a\) in state \(s\), receiving reward \(r\) and landing in \(s'\), nudge the estimate toward the observed target:</p>
+$$Q(s,a) \leftarrow Q(s,a) + \alpha\Big[\underbrace{r + \gamma\max_{a'}Q(s',a')}_{\text{target}} - Q(s,a)\Big]$$
+<p>\(\alpha\) is the learning rate. With <strong>ε-greedy</strong> exploration, the agent takes a random action with probability \(\varepsilon\) and the best-looking one otherwise. Deep Q-networks replace the table with a neural network, which is how DeepMind's agents learned Atari games from pixels in 2015.</p>
+
+<h3>From RL to chat models: RLHF</h3>
+<p>People compare two responses, A and B. A <strong>reward model</strong> \(r_\phi\) is trained so that preferred answers score higher, using the Bradley-Terry model:</p>
+$$P(A \succ B) = \sigma\big(r_\phi(A) - r_\phi(B)\big)$$
+<p>The language model (the policy \(\pi_\theta\)) is then tuned to earn high reward without drifting too far from the original model \(\pi_{\text{ref}}\):</p>
+$$\max_{\theta}\;\mathbb{E}_{y\sim\pi_\theta}\big[r_\phi(x, y)\big] - \beta\,\mathrm{KL}\big(\pi_\theta \,\Vert\, \pi_{\text{ref}}\big)$$
+<div class="plain card"><strong>In plain words.</strong> Reward what you want, and the agent will find a way to get it, including ways you did not intend. The KL penalty keeps the tuned model close to the original so it does not exploit quirks of the reward model. Newer methods such as direct preference optimisation skip the separate reward model, and "reasoning" models are trained with RL on problems whose answers can be checked automatically.</div>
+</section>
+
+<section id="p3">
+<h2>Part 3. How it works</h2>
+<h3>Lab 1: explore or exploit? The multi-armed bandit</h3>
+<p>Four slot machines pay out with different hidden probabilities. Pull them yourself, then compare strategies. Each line averages 200 simulated players over 500 pulls.</p>
+<div class="card tool">
+  <div class="choice-row" id="arms"></div>
+  <div class="result" id="arm-r" aria-live="polite">Pull any machine to start.</div>
+  <div id="eps-sl"></div>
+  <svg id="bandit" class="chart" role="img" aria-label="Average reward over time for different exploration rates"></svg>
+  <p class="legend"><span class="key s4"></span>Never explore, ε = 0 <span class="key s1"></span>Your ε <span class="key s2"></span>Always random, ε = 1</p>
+</div>
+
+<h3>Lab 2: Q-learning in a gridworld</h3>
+<p>The agent starts bottom-left and wants the +10 square. The −10 square is a pit, and each step costs 0.1. Train it and watch the values spread backwards from the goal, then the arrows (the greedy policy) settle into a route.</p>
+<div class="card tool">
+  <div class="grid g2">
+    <svg id="gw" viewBox="0 0 420 350" role="img" aria-label="Gridworld with learned values and policy arrows"></svg>
+    <div><div id="ql-sl"></div><svg id="ql-curve" role="img" aria-label="Reward per episode during training"></svg></div>
+  </div>
+  <div class="actions"><button class="btn" id="ql-10">Train 10 episodes</button><button class="btn ghost" id="ql-200">Train 200 episodes</button><button class="btn ghost" id="ql-walk">Walk the policy</button><button class="btn ghost" id="ql-reset">Forget everything</button></div>
+  <div class="result" id="ql-r" aria-live="polite"></div>
+</div>
+<div data-role="engineer" class="callout role"><strong>For engineers:</strong> reward design is the hard part. Log what the agent actually does, not just the reward curve; a rising reward with strange behaviour usually means the agent found a loophole in the reward.</div>
+<div data-role="student" class="callout role"><strong>For students:</strong> in Lab 2, set γ to 0.5 and retrain. The agent becomes short-sighted: far from the goal, the values are almost zero, and it may not find the route at all.</div>
+<div data-role="professional" class="callout role"><strong>For managers and policy professionals:</strong> any system optimised against a metric, from engagement to sales targets, behaves like an RL agent. Watch for gaming of the metric, and keep humans able to change the objective.</div>
+</section>
+
+<section id="p4">
+<h2>Part 4. Applications: from foundational to expert</h2>
+<ol class="ladder">
+  <li><span class="lvl">Foundational</span><div><strong>Games</strong><p>Deep Q-networks (2015) learned dozens of Atari games from raw pixels and the score, reaching human-level play on many of them.</p></div></li>
+  <li><span class="lvl">Intermediate</span><div><strong>Recommendations and operations</strong><p>Bandit algorithms choose which headline, offer or layout to show while still learning. DeepMind reported cutting the energy used to cool Google data centres by up to 40% with learned control.</p></div></li>
+  <li><span class="lvl">Advanced</span><div><strong>Robotics and physical control</strong><p>Legged robots learn to walk in simulation and transfer to the real world. In 2022, DeepMind and EPFL used RL to shape and hold plasma inside a nuclear-fusion tokamak.</p></div></li>
+  <li><span class="lvl">Expert</span><div><strong>Self-play, RLHF and reasoning</strong><p>AlphaGo (2016) and AlphaZero combined deep networks, tree search (Lecture 2) and self-play. RLHF turned raw language models into helpful assistants. Training with RL on checkable problems in maths and code produced models that reason step by step before answering.</p></div></li>
+</ol>
+</section>
+
+<section id="p5">
+<h2>Part 5. Limits, risks and open problems</h2>
+<p>Every technique in this course has failure modes. Knowing them is part of expert practice.</p>
+<div class="infogrid">
+  <div class="card"><span class="code">Hallucination</span><strong>Confident errors</strong><p>Generative models produce fluent statements that are false, because they predict probable text, not verified facts (Lecture 7).</p></div>
+  <div class="card"><span class="code">Shift</span><strong>Distribution shift</strong><p>Models learned on one kind of data degrade silently when the world changes, such as new fraud patterns or a new hospital's scanners (Lecture 4).</p></div>
+  <div class="card"><span class="code">Gaming</span><strong>Reward hacking</strong><p>Agents satisfy the letter of the objective, not its intent, the classic RL failure.</p></div>
+  <div class="card"><span class="code">Bias</span><strong>Unequal errors</strong><p>Models trained on historical data can make more mistakes for some groups than others (Lecture 5).</p></div>
+  <div class="card"><span class="code">Adversarial</span><strong>Fragility and attack</strong><p>Tiny crafted changes to an input can flip a classifier; prompt injection can hijack language-model agents.</p></div>
+  <div class="card"><span class="code">Alignment</span><strong>Doing what we mean</strong><p>Making capable systems reliably pursue the goals people actually intend is an open research problem, and the core of AI safety work.</p></div>
+</div>
+
+<h2>Capstone: choose the right tool</h2>
+<p>You now know five families of AI technique. For each problem, pick the family you would start with.</p>
+<div id="capstone"></div>
+</section>
+
+<h2>Key facts to remember</h2>
+<div class="card table-wrap"><table>
+<tr><th>Topic</th><th>What to remember</th></tr>
+<tr><td><strong>MDP</strong></td><td>States, actions, transitions \(P(s'\mid s,a)\), rewards and discount \(\gamma\).</td></tr>
+<tr><td><strong>Return</strong></td><td>\(G = \sum_k \gamma^k r_{t+k+1}\); constant reward 1 gives \(1/(1-\gamma)\).</td></tr>
+<tr><td><strong>Bellman optimality</strong></td><td>\(V^*(s) = \max_a\sum_{s'}P(s'\mid s,a)[R + \gamma V^*(s')]\).</td></tr>
+<tr><td><strong>Q-learning</strong></td><td>\(Q \leftarrow Q + \alpha[r + \gamma\max_{a'}Q(s',a') - Q]\); learns without a model of the environment.</td></tr>
+<tr><td><strong>ε-greedy</strong></td><td>Random action with probability \(\varepsilon\), best-known action otherwise; balances exploring and exploiting.</td></tr>
+<tr><td><strong>RLHF</strong></td><td>Train a reward model from human comparisons, \(P(A\succ B) = \sigma(r_A - r_B)\), then tune the policy with a KL penalty.</td></tr>
+<tr><td><strong>Main risks</strong></td><td>Hallucination, distribution shift, reward hacking, bias, adversarial attacks, alignment.</td></tr>
+</table></div>
+
+<section id="ps">
+<h2>Problem set 8</h2>
+<div id="ps8"></div>
+<h3>Concept check</h3>
+<div id="check"></div>
+</section>
+
+<h2>Key takeaways</h2>
+<div class="card"><ul class="takeaways">
+  <li>Reinforcement learning learns behaviour from rewards, balancing exploration and exploitation.</li>
+  <li>The Bellman equation links a state's value to the values of the states that follow; Q-learning learns it from experience.</li>
+  <li>RLHF and RL on checkable tasks shape today's assistants and reasoning models.</li>
+  <li>Expert practice means choosing the right technique and knowing how each one fails.</li>
+</ul></div>
+<h3>Further reading</h3>
+<ul>
+  <li><a href="http://incompleteideas.net/book/the-book-2nd.html" target="_blank" rel="noopener">Sutton and Barto, Reinforcement Learning: An Introduction, 2nd edition (free online)</a></li>
+  <li><a href="https://doi.org/10.1038/nature24270" target="_blank" rel="noopener">Silver and colleagues (2017). Mastering the game of Go without human knowledge. Nature</a></li>
+  <li><a href="https://doi.org/10.1038/s41586-021-04301-9" target="_blank" rel="noopener">Degrave and colleagues (2022). Magnetic control of tokamak plasmas through deep reinforcement learning. Nature</a></li>
+</ul>
+<p class="noprint"><button class="btn" id="complete">Mark lecture complete</button></p>
+<div class="lesson-nav noprint" id="lesson-nav"></div>
+</div>
+</main>
+<footer><div class="wrap"><p>Foundations of Artificial Intelligence, a self-paced university-level course by Prajindra. Content current as of December 2026. Original material, licensed CC BY 4.0.</p></div></footer>
+<script src="assets/js/core.js"></script><script src="assets/js/viz.js"></script><script src="assets/js/course.js"></script>
+<script>
+Course.init(COURSE); Course.lecture('l8');
+
+/* RL loop figure */
+document.getElementById('rl').innerHTML =
+ '<defs><marker id="rh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-ink"/></marker></defs>' +
+ '<rect class="box ink" x="30" y="60" width="180" height="110"/><text class="label big inv" x="120" y="110" text-anchor="middle">Agent</text><text class="label small inv" x="120" y="132" text-anchor="middle">policy π(a | s)</text>' +
+ '<rect class="box env" x="430" y="60" width="180" height="110"/><text class="label big" x="520" y="110" text-anchor="middle">Environment</text><text class="label small" x="520" y="132" text-anchor="middle">P(s′ | s, a)</text>' +
+ '<path class="flow" d="M210 80 L428 80" marker-end="url(#rh)"/><text class="label" x="320" y="70" text-anchor="middle">action a</text>' +
+ '<path class="flow" d="M430 130 L212 130" marker-end="url(#rh)"/><text class="label" x="320" y="122" text-anchor="middle">new state s′</text>' +
+ '<path class="flow" d="M520 170 L520 205 L120 205 L120 172" marker-end="url(#rh)"/><rect class="box yellow" x="270" y="190" width="100" height="30"/><text class="label" x="320" y="210" text-anchor="middle">reward r</text>';
+
+/* Discount */
+(function(){
+  let g = 0.9;
+  Viz.slider(document.getElementById('g-sl'), 'Discount factor γ', 0, 0.99, 0.01, g, v=>v.toFixed(2), v=>{ g = v; draw(); });
+  function draw(){
+    const F = Viz.frame({w:680, h:240, x:[-0.5,20.5], y:[0,1], xt:[0,5,10,15,20], yt:[0,.5,1], xl:'Steps into the future, k', yl:'Weight γᵏ'});
+    let s = ''; for(let k=0;k<=20;k++){ const y = F.Y(Math.pow(g,k)); s += '<rect class="bar s1" x="'+(F.X(k)-10)+'" y="'+y.toFixed(1)+'" width="20" height="'+(F.Y(0)-y).toFixed(1)+'"/>'; }
+    Viz.mount(document.getElementById('disc'), F, s);
+    document.getElementById('g-r').textContent = 'With γ = ' + g.toFixed(2) + ', a reward 10 steps away is worth ' + Math.pow(g,10).toFixed(3) + ' of one received now. A reward of 1 every step forever is worth ' + (g<1 ? (1/(1-g)).toFixed(1) : '∞') + '.';
+  }
+  draw();
+})();
+
+/* Bandit */
+(function(){
+  const P = [0.25, 0.45, 0.6, 0.35]; let eps = 0.1; const r = Viz.rng(31);
+  const counts = [0,0,0,0], wins = [0,0,0,0];
+  const arms = document.getElementById('arms');
+  P.forEach((p,i)=>{ const b = document.createElement('button'); b.className = 'btn ghost'; b.textContent = 'Machine ' + 'ABCD'[i]; b.addEventListener('click', ()=>{ const w = r() < p ? 1 : 0; counts[i]++; wins[i] += w;
+    document.getElementById('arm-r').textContent = 'Machine ' + 'ABCD'[i] + (w ? ' paid out.' : ' paid nothing.') + ' Your estimates: ' + counts.map((c,j)=>'ABCD'[j] + ' ' + (c ? (wins[j]/c).toFixed(2) + ' (' + c + ' pulls)' : 'untried')).join(', ') + '.'; }); arms.appendChild(b); });
+  const sim = (e, seed) => { const rr = Viz.rng(seed), avg = new Array(500).fill(0);
+    for(let run=0; run<200; run++){ const n = [0,0,0,0], q = [0,0,0,0];
+      for(let t=0;t<500;t++){ let a; if(rr() < e) a = Math.floor(rr()*4); else { const m = Math.max(...q); const best = q.map((v,i)=>v===m?i:-1).filter(i=>i>=0); a = best[Math.floor(rr()*best.length)]; }
+        const w = rr() < P[a] ? 1 : 0; n[a]++; q[a] += (w - q[a])/n[a]; avg[t] += w/200; } }
+    const out = []; let s = 0; avg.forEach((v,t)=>{ s += v; if(t%5===4) out.push([t+1, s/(t+1)]); }); return out; };
+  const greedy = sim(0, 5), rand = sim(1, 6);
+  Viz.slider(document.getElementById('eps-sl'), 'Your exploration rate ε', 0, 0.5, 0.01, eps, v=>v.toFixed(2), v=>{ eps = v; draw(); });
+  function draw(){
+    const F = Viz.frame({w:680, h:280, x:[0,500], y:[0.3,0.62], xt:[0,100,200,300,400,500], yt:[.3,.4,.5,.6], xl:'Pulls', yl:'Average reward so far'});
+    let s = '<line class="guide" x1="'+F.X(0)+'" x2="'+F.X(500)+'" y1="'+F.Y(0.6)+'" y2="'+F.Y(0.6)+'"/>' + Viz.text(F.X(320), F.Y(0.6)-6, 'best machine pays 0.60', 'label small');
+    s += Viz.path(F, greedy, 's4') + Viz.path(F, rand, 's2') + Viz.path(F, sim(eps, 7), 's1');
+    Viz.mount(document.getElementById('bandit'), F, s);
+  }
+  draw();
+})();
+
+/* Gridworld Q-learning */
+(function(){
+  const W = 6, H = 5, start = [0,4], goal = [5,0], pit = [5,1], walls = new Set(['2,1','2,2','2,3','4,3']);
+  const A = [[0,-1],[1,0],[0,1],[-1,0]], AR = ['↑','→','↓','←'];
+  let Q, alpha = 0.5, gamma = 0.9, eps = 0.2, episodes = 0, hist = [], path = []; let r = Viz.rng(13);
+  const key = (x,y)=>x+','+y;
+  const reset = ()=>{ Q = {}; for(let x=0;x<W;x++) for(let y=0;y<H;y++) Q[key(x,y)] = [0,0,0,0]; episodes = 0; hist = []; path = []; };
+  const term = (x,y)=>(x===goal[0]&&y===goal[1]) || (x===pit[0]&&y===pit[1]);
+  const move = (x,y,a)=>{ let nx = x + A[a][0], ny = y + A[a][1]; if(nx<0||ny<0||nx>=W||ny>=H||walls.has(key(nx,ny))){ nx = x; ny = y; } const rew = (nx===goal[0]&&ny===goal[1]) ? 10 : (nx===pit[0]&&ny===pit[1]) ? -10 : -0.1; return [nx,ny,rew]; };
+  const best = q => { const m = Math.max(...q); const b = q.map((v,i)=>v===m?i:-1).filter(i=>i>=0); return b[Math.floor(r()*b.length)]; };
+  function episode(){ let [x,y] = start, total = 0;
+    for(let t=0;t<100;t++){ const k = key(x,y); const a = r() < eps ? Math.floor(r()*4) : best(Q[k]); const [nx,ny,rew] = move(x,y,a); total += rew;
+      const target = term(nx,ny) ? rew : rew + gamma*Math.max(...Q[key(nx,ny)]); Q[k][a] += alpha*(target - Q[k][a]); x = nx; y = ny; if(term(x,y)) break; }
+    episodes++; hist.push(total); }
+  const wrap = document.getElementById('ql-sl');
+  Viz.slider(wrap, 'Learning rate α', 0.05, 1, 0.05, alpha, v=>v.toFixed(2), v=>{ alpha = v; });
+  Viz.slider(wrap, 'Discount γ', 0.5, 0.99, 0.01, gamma, v=>v.toFixed(2), v=>{ gamma = v; });
+  Viz.slider(wrap, 'Exploration ε', 0, 0.5, 0.01, eps, v=>v.toFixed(2), v=>{ eps = v; });
+  function draw(){
+    const S = 66, ox = 12, oy = 12; let s = '';
+    const vals = Object.entries(Q).filter(([k])=>!walls.has(k)).map(([,q])=>Math.max(...q)); const vmax = Math.max(1, ...vals.map(Math.abs));
+    for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const k = key(x,y), X = ox + x*S, Y = oy + y*S;
+      if(walls.has(k)){ s += '<rect class="box ink" x="'+X+'" y="'+Y+'" width="'+S+'" height="'+S+'"/>'; continue; }
+      if(x===goal[0]&&y===goal[1]){ s += '<rect class="box blue" x="'+X+'" y="'+Y+'" width="'+S+'" height="'+S+'"/><text class="nodeval on-dark" x="'+(X+S/2)+'" y="'+(Y+S/2+6)+'" text-anchor="middle">+10</text>'; continue; }
+      if(x===pit[0]&&y===pit[1]){ s += '<rect class="box red" x="'+X+'" y="'+Y+'" width="'+S+'" height="'+S+'"/><text class="nodeval on-dark" x="'+(X+S/2)+'" y="'+(Y+S/2+6)+'" text-anchor="middle">−10</text>'; continue; }
+      const v = Math.max(...Q[k]); const t = Math.max(0, v)/vmax;
+      s += '<rect class="box" x="'+X+'" y="'+Y+'" width="'+S+'" height="'+S+'"/>';
+      if(t > 0) s += '<rect class="bar s3" stroke-width="0" x="'+(X+2)+'" y="'+(Y+2)+'" width="'+(S-4)+'" height="'+(S-4)+'" opacity="'+(0.15+0.85*t).toFixed(2)+'"/>';
+      const any = Q[k].some(q=>q!==0);
+      s += '<text class="nodeval" x="'+(X+S/2)+'" y="'+(Y+S/2+2)+'" text-anchor="middle">'+(any ? AR[Q[k].indexOf(Math.max(...Q[k]))] : '·')+'</text><text class="label small" x="'+(X+S/2)+'" y="'+(Y+S-8)+'" text-anchor="middle">'+(any ? v.toFixed(1) : '')+'</text>';
+      if(x===start[0]&&y===start[1]) s += '<text class="label small" x="'+(X+5)+'" y="'+(Y+14)+'">start</text>'; }
+    if(path.length > 1) s += '<path class="flow" style="stroke:var(--series-2)" stroke-width="4" fill="none" d="' + path.map(([x,y],i)=>(i?'L':'M')+(ox+x*S+S/2)+' '+(oy+y*S+S/2)).join('') + '"/>';
+    document.getElementById('gw').innerHTML = s;
+    const n = hist.length, F = Viz.frame({w:420, h:240, x:[0, Math.max(20,n)], y:[-25,12], xt:[0, Math.max(20,n)], yt:[-20,-10,0,10], xl:'Episode', yl:'Total reward'});
+    const sm = hist.map((v,i)=>{ const a = hist.slice(Math.max(0,i-9), i+1); return [i+1, a.reduce((p,c)=>p+c,0)/a.length]; });
+    Viz.mount(document.getElementById('ql-curve'), F, n ? Viz.path(F, sm, 's1') : '');
+    document.getElementById('ql-r').textContent = episodes + ' episodes trained. ' + (n ? 'Average reward over the last 10: ' + (hist.slice(-10).reduce((a,b)=>a+b,0)/Math.min(10,n)).toFixed(2) + '. ' : '') + 'Yellow shading shows the learned value of each square; arrows show the best action.';
+  }
+  document.getElementById('ql-10').addEventListener('click', ()=>{ for(let i=0;i<10;i++) episode(); path = []; draw(); });
+  document.getElementById('ql-200').addEventListener('click', ()=>{ for(let i=0;i<200;i++) episode(); path = []; draw(); });
+  document.getElementById('ql-walk').addEventListener('click', ()=>{ let [x,y] = start; path = [[x,y]]; for(let t=0;t<30 && !term(x,y);t++){ const q = Q[key(x,y)]; const a = q.indexOf(Math.max(...q)); [x,y] = move(x,y,a); path.push([x,y]); } draw();
+    const last = path[path.length-1]; document.getElementById('ql-r').textContent = (last[0]===goal[0]&&last[1]===goal[1]) ? 'The greedy policy reaches the goal in ' + (path.length-1) + ' steps.' : 'The policy does not reach the goal yet. Train more episodes.'; });
+  document.getElementById('ql-reset').addEventListener('click', ()=>{ reset(); r = Viz.rng(13); draw(); });
+  reset(); draw();
+})();
+
+Course.sorter(document.getElementById('capstone'), [
+ {t:'Plan the shortest delivery route through 30 known addresses', bin:'search', why:'A known map, a clear goal and path costs: search and optimisation (Lecture 2).'},
+ {t:'Estimate the chance a machine will fail, given noisy sensor alarms', bin:'prob', why:'Uncertain evidence combined with prior failure rates: probabilistic reasoning (Lecture 3).'},
+ {t:'Predict next month\'s sales from five years of records', bin:'learn', why:'Labelled historical examples: supervised learning (Lecture 4).'},
+ {t:'Detect tumours in thousands of labelled scans', bin:'learn', why:'Images with labels: supervised deep learning with convolutional networks (Lecture 6).'},
+ {t:'Answer staff questions from the company handbook', bin:'learn', why:'A language model with retrieval over the handbook (Lecture 7), itself trained by supervised next-token learning.'},
+ {t:'Teach a robot arm to grasp new objects by trial and error', bin:'rl', why:'Learning from rewards through interaction: reinforcement learning (Lecture 8).'},
+ {t:'Choose which of four website layouts to show while still learning which works best', bin:'rl', why:'An exploration and exploitation problem: a multi-armed bandit.'},
+ {t:'Find the best move in a board game against an opponent', bin:'search', why:'Adversarial search with minimax and alpha-beta (Lecture 2), often guided by learned evaluations.'}
+], [{id:'search',label:'Search and planning'},{id:'prob',label:'Probabilistic reasoning'},{id:'learn',label:'Supervised and deep learning'},{id:'rl',label:'Reinforcement learning'}]);
+
+Course.numeric(document.getElementById('ps8'), [
+ {q:'An agent receives rewards 1, 1, 1 on the next three steps, then nothing. With \\(\\gamma = 0.9\\), what is the return \\(G_t\\)?', ans:2.71, tol:0.002, sol:'<p>\\(1 + 0.9 + 0.81 = 2.71\\).</p>'},
+ {q:'A reward of 1 arrives on every step forever. With \\(\\gamma = 0.9\\), what is the return?', ans:10, tol:0.01, sol:'<p>Geometric series: \\(1/(1-0.9) = 10\\).</p>'},
+ {q:'\\(Q(s,a) = 2\\), \\(\\alpha = 0.5\\), reward \\(r = 1\\), \\(\\gamma = 0.9\\), and \\(\\max_{a\'}Q(s\',a\') = 4\\). What is \\(Q(s,a)\\) after one Q-learning update?', ans:3.3, tol:0.002, sol:'<p>Target \\(= 1 + 0.9(4) = 4.6\\). \\(Q \\leftarrow 2 + 0.5(4.6 - 2) = 3.3\\).</p>'},
+ {q:'An ε-greedy agent with \\(\\varepsilon = 0.1\\) has four actions and knows which is best. What is the probability it chooses the best action on a given step? Three decimal places.', ans:0.925, tol:0.002, sol:'<p>Exploit with probability 0.9, plus pick the best by chance while exploring: \\(0.9 + 0.1/4 = 0.925\\).</p>'},
+ {q:'A reward model scores answer A at 2 and answer B at 1. Under the Bradley-Terry model, what is \\(P(A \\succ B)\\)? Three decimal places.', ans:0.731, tol:0.002, sol:'<p>\\(\\sigma(2 - 1) = 1/(1+e^{-1}) \\approx 0.731\\).</p>'}
+], 'l8');
+
+Course.quiz(document.getElementById('check'), [
+ {q:'How does reinforcement learning differ from supervised learning?', opts:['It learns from rewards for actions rather than from labelled right answers','It needs no data at all','It only works for board games'], a:0, why:'The agent is told how good outcomes were, not which action was correct.'},
+ {q:'A cleaning robot rewarded for "no visible mess" learns to cover mess with a rug. This is an example of:', opts:['Distribution shift','Reward hacking (specification gaming)','Overfitting'], a:1, why:'It satisfies the letter of the reward, not its intent.'},
+ {q:'In RLHF, what is the reward model trained on?', opts:['Human comparisons of which response is better','The number of words in each answer','Randomly generated scores'], a:0, why:'People compare responses; the reward model learns to predict their preferences.'}
+], {name:'c8'});
+</script>
+</body></html>

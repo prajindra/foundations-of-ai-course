@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A free, university-level, self-paced interactive course on the foundations of artificial intelligence: concepts, mathematics, how it works, and expert applications.">
+<title>Lecture 7: Transformers and generative AI. Foundations of Artificial Intelligence</title>
+<meta name="claude:search" content="A free, self-paced, university-level course on the foundations of artificial intelligence, with eight lectures from agents and search to neural networks, Transformers and reinforcement learning. Learners read concepts, typeset maths and applications, run interactive labs with live charts, and solve problem sets. Styled like a school workshop poster in putty, blue, red and yellow.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@700&family=Karla:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="assets/vendor/katex/katex.min.css" onload="this.rel='stylesheet'">
+<script defer src="assets/vendor/katex/katex.min.js"></script>
+<script defer src="assets/vendor/katex/auto-render.min.js"></script>
+<link rel="stylesheet" href="assets/css/style.css"></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><div class="crumb"><a href="index.html">Foundations of Artificial Intelligence</a> <span class="muted">/</span> Lecture 7</div><nav class="topnav" aria-label="Course"><a href="syllabus.html">Syllabus</a><a href="glossary.html">Glossary</a></nav><div class="progressbar" aria-label="Course progress"><span></span></div><span data-pct class="muted"></span></div></header>
+<main id="main">
+<div class="wrap lecture">
+<h1><span class="kicker code make">L7</span> Transformers and generative AI</h1>
+<p class="meta">Lecture 7 of 8, about 90 minutes. New term? See the <a href="glossary.html">glossary</a>.</p>
+<p><span id="path-badge" class="pill"></span></p>
+<div class="callout tip" id="review-box" hidden><strong>Quick review path.</strong> Use the next-word sampler and the attention lab, read the key facts, then do the problem set.</div>
+
+<div class="objectives card">
+  <h2>By the end of this lecture you can</h2>
+  <ol>
+    <li>Trace a sentence through a language model: tokens, embeddings, attention layers, probabilities, next token.</li>
+    <li>Compute softmax with temperature and scaled dot-product attention.</li>
+    <li>Explain embeddings and cosine similarity.</li>
+    <li>Describe how chat models are trained: pre-training, instruction tuning and preference tuning.</li>
+  </ol>
+</div>
+<nav class="toc" aria-label="In this lecture"><a href="#p1">1. Concepts</a><a href="#p2">2. Mathematics</a><a href="#p3">3. How it works</a><a href="#p4">4. Applications</a><a href="#ps">Problem set</a></nav>
+
+<h2>The hook</h2>
+<div class="card"><p>A chat model writing an essay is doing one thing, over and over: predicting a probable next piece of text, adding it, and predicting again. There is no database of answers and no hidden script. The surprising part is how much ability emerges from doing that one task extremely well, at enormous scale, with an architecture built around a single idea: <strong>attention</strong>.</p></div>
+
+<section id="p1">
+<h2>Part 1. Concepts: how a language model reads and writes</h2>
+<svg id="flow" class="figure" viewBox="0 0 960 200" role="img" aria-label="Pipeline: text is split into tokens, turned into embedding vectors with positions, passed through a stack of Transformer blocks of attention and feed-forward layers, turned into scores, then probabilities, and one next token is chosen"></svg>
+<div class="infogrid">
+  <div class="card"><span class="code">Tokens</span><strong>Pieces of text</strong><p>Text is split into tokens: whole words, word pieces or characters. In English one token is roughly three quarters of a word.</p></div>
+  <div class="card"><span class="code">Embeddings</span><strong>Meaning as vectors</strong><p>Each token becomes a list of numbers. Tokens used in similar ways end up pointing in similar directions.</p></div>
+  <div class="card"><span class="code">Attention</span><strong>Context</strong><p>Each position gathers information from the other positions that matter for it, so "it" can find "the animal".</p></div>
+  <div class="card"><span class="code">Blocks</span><strong>Depth</strong><p>A Transformer stacks many blocks of attention plus a feed-forward network, each refining every token's vector.</p></div>
+  <div class="card"><span class="code">Softmax</span><strong>Probabilities</strong><p>The final vector is scored against every token in the vocabulary, and softmax turns scores into probabilities.</p></div>
+  <div class="card"><span class="code">Sampling</span><strong>Choice</strong><p>One token is picked, often with some randomness (temperature), appended, and the loop repeats.</p></div>
+</div>
+
+<h3>From raw model to assistant: three training stages</h3>
+<div class="infogrid">
+  <div class="card"><span class="code">1</span><strong>Pre-training</strong><p>Predict the next token on a huge corpus of text and code. The model learns grammar, facts, styles and patterns of reasoning. This is by far the most compute-hungry stage.</p></div>
+  <div class="card"><span class="code">2</span><strong>Instruction tuning</strong><p>Fine-tune on examples of instructions paired with good responses, so the model follows requests instead of just continuing text.</p></div>
+  <div class="card"><span class="code">3</span><strong>Preference tuning</strong><p>People (and increasingly AI systems guided by written principles) compare responses; reinforcement learning from human feedback (RLHF) or related methods push the model toward preferred, safer answers (Lecture 8).</p></div>
+</div>
+
+<h3>Scale over time</h3>
+<p>Published parameter counts of some landmark models. The vertical axis is logarithmic: each gridline is ten times the last. Many recent frontier models do not disclose their size.</p>
+<svg id="scale" class="figure chart" role="img" aria-label="Bar chart of published parameter counts from 2018 to 2024 on a logarithmic scale"></svg>
+
+<h3>Beyond text</h3>
+<p><strong>Diffusion models</strong> generate images, audio and video by learning to remove noise step by step, starting from pure noise. <strong>Multimodal</strong> models take images, audio and text into the same token stream. The ideas of this lecture, embeddings, attention and next-step prediction, carry across.</p>
+</section>
+
+<section id="p2">
+<h2>Part 2. The mathematics</h2>
+<h3>Next-token prediction and its loss</h3>
+<p>A language model assigns a probability to a sequence by the chain rule of probability:</p>
+$$P(w_1,\dots,w_T) = \prod_{t=1}^{T} P(w_t \mid w_1,\dots,w_{t-1})$$
+<p>Training minimises the average cross-entropy of the true next token. Its exponential is the <strong>perplexity</strong>, roughly "how many tokens the model is choosing between":</p>
+$$\mathcal{L} = -\frac{1}{T}\sum_{t=1}^{T}\log P(w_t \mid w_{<t}) \qquad \text{Perplexity} = e^{\mathcal{L}}$$
+
+<h3>Softmax with temperature</h3>
+<p>The model outputs a score (logit) \(z_i\) for each token. Temperature \(T\) controls how peaked the distribution is:</p>
+$$p_i = \frac{e^{z_i / T}}{\sum_j e^{z_j / T}}$$
+<p>\(T \to 0\) always picks the top token (deterministic); \(T = 1\) uses the model's own probabilities; \(T > 1\) flattens the distribution and adds variety, and mistakes.</p>
+
+<h3>Scaled dot-product attention</h3>
+<p>Each token's vector is projected into a <strong>query</strong> \(\mathbf{q}\), a <strong>key</strong> \(\mathbf{k}\) and a <strong>value</strong> \(\mathbf{v}\). A query matches keys by dot product; the matches become weights over the values:</p>
+$$\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{QK^{\top}}{\sqrt{d_k}}\right)V$$
+<div class="plain card"><strong>In plain words.</strong> Each word asks a question (its query), every word offers a label (its key) and some content (its value). Good matches between question and label get more weight, and the word collects a weighted mix of the matching content. Dividing by \(\sqrt{d_k}\) stops the dot products from growing with the vector size, which would make softmax too spiky to train. <strong>Multi-head attention</strong> runs several of these in parallel, each free to track a different kind of relationship, such as grammar or reference. In a chat model a <strong>causal mask</strong> stops each position from looking at later ones.</div>
+
+<h3>Embeddings and similarity</h3>
+$$\cos(\mathbf{a}, \mathbf{b}) = \frac{\mathbf{a}\cdot\mathbf{b}}{\lVert\mathbf{a}\rVert\,\lVert\mathbf{b}\rVert}$$
+<p>1 means the same direction, 0 unrelated, \(-1\) opposite. Search engines and retrieval-augmented generation find relevant documents by comparing embeddings this way.</p>
+</section>
+
+<section id="p3">
+<h2>Part 3. How it works</h2>
+<h3>Lab 1: choose the next word</h3>
+<p>The model has scored possible next words for the prompt below. Change the temperature, then generate. Low temperature repeats the safest choice; high temperature gets creative and then strange.</p>
+<div class="card tool">
+  <p class="gen" id="gen" aria-live="polite"></p>
+  <svg id="probs" class="chart" role="img" aria-label="Probability of each candidate next word"></svg>
+  <div class="grid g2" id="temp-sl"></div>
+  <div class="actions"><button class="btn" id="g1">Pick the next word</button><button class="btn ghost" id="g20">Sample 100 times</button><button class="btn ghost" id="greset">Reset prompt</button></div>
+  <div class="result" id="gen-r" aria-live="polite"></div>
+  <p class="meta">Scores are illustrative values for teaching; a real model scores every token in a vocabulary of tens of thousands.</p>
+</div>
+
+<h3>Lab 2: what does "it" refer to?</h3>
+<p>Click a word to see where it attends. Then swap the last word. One word changes what "it" means, and the attention follows. This pattern resembles what researchers have observed in some attention heads of trained models.</p>
+<div class="card tool">
+  <div class="choice-row" id="sent-pick"></div>
+  <div class="tokens" id="att-tokens" aria-label="Sentence tokens; click one to see its attention"></div>
+  <svg id="att" class="chart" role="img" aria-label="Attention weights from the selected word to every word"></svg>
+  <div class="result" id="att-r" aria-live="polite"></div>
+  <p class="meta">Weights are illustrative, written to show the idea. Real models have many heads per layer, each with its own pattern.</p>
+</div>
+
+<h3>Lab 3: attention by the numbers</h3>
+<p>Four keys sit at fixed directions. Turn the query and change its length. The weights are the softmax of the scaled dot products, exactly as in the formula.</p>
+<div class="card tool">
+  <div class="grid g2">
+    <svg id="qk" viewBox="0 0 340 340" role="img" aria-label="Query and key vectors in two dimensions"></svg>
+    <div><div id="qk-sl"></div><table id="qk-t"><thead><tr><th>Key</th><th>q · k / √d</th><th>Weight</th></tr></thead><tbody></tbody></table></div>
+  </div>
+  <div class="result" id="qk-r" aria-live="polite"></div>
+</div>
+
+<h3>Lab 4: an embedding map</h3>
+<p>A two-dimensional sketch of an embedding space. Click two words to compare them. Then try the classic analogy: the step from "man" to "woman" is roughly the same as from "king" to "queen".</p>
+<div class="card tool">
+  <svg id="emb" class="chart" role="img" aria-label="Words placed in a two-dimensional embedding space"></svg>
+  <div class="actions"><button class="btn ghost" id="analogy">King − man + woman</button></div>
+  <div class="result" id="emb-r" aria-live="polite"></div>
+  <p class="meta">Positions are a hand-made illustration. Real embeddings have hundreds or thousands of dimensions.</p>
+</div>
+<div data-role="engineer" class="callout role"><strong>For engineers:</strong> the cost of attention grows with the square of the context length, which is why long-context models use tricks such as key-value caching, sparse or sliding-window attention and efficient kernels. For factual answers, retrieval-augmented generation usually beats trusting the model's memory.</div>
+<div data-role="student" class="callout role"><strong>For students:</strong> in Lab 3, double the query length. The weights become more extreme even though the direction is unchanged. That is why the \(\sqrt{d_k}\) scaling matters, and it is the same effect as lowering the temperature.</div>
+<div data-role="professional" class="callout role"><strong>For managers and policy professionals:</strong> a fluent answer is a probable answer, not a verified one. Models can state falsehoods confidently ("hallucinate"). Require sources, human review where errors are costly, and clear disclosure when content is AI-generated.</div>
+</section>
+
+<section id="p4">
+<h2>Part 4. Applications: from foundational to expert</h2>
+<ol class="ladder">
+  <li><span class="lvl">Foundational</span><div><strong>Autocomplete and translation</strong><p>Phone keyboards suggest the next word; the Transformer itself was introduced in 2017 for machine translation.</p></div></li>
+  <li><span class="lvl">Intermediate</span><div><strong>Assistants, summaries and code completion</strong><p>Chat models draft, summarise and explain; coding assistants complete functions and tests inside the editor.</p></div></li>
+  <li><span class="lvl">Advanced</span><div><strong>Retrieval and tool use</strong><p>Retrieval-augmented generation searches an organisation's documents by embedding similarity and answers with citations. Agents call tools, such as search, code execution or business systems, in a loop to complete multi-step tasks.</p></div></li>
+  <li><span class="lvl">Expert</span><div><strong>Reasoning and science</strong><p>Models trained with reinforcement learning to reason step by step reached gold-medal-level scores on International Mathematical Olympiad problems in 2025, a year after DeepMind's AlphaProof and AlphaGeometry 2 reached silver-medal standard. Multimodal models now read scientific figures and help design experiments, though experts still verify every claim.</p></div></li>
+</ol>
+</section>
+
+<h2>Key facts to remember</h2>
+<div class="card table-wrap"><table>
+<tr><th>Topic</th><th>What to remember</th></tr>
+<tr><td><strong>Pipeline</strong></td><td>Tokens, embeddings plus positions, a stack of attention and feed-forward blocks, logits, softmax, sample, repeat.</td></tr>
+<tr><td><strong>Softmax with temperature</strong></td><td>\(p_i = e^{z_i/T}/\sum_j e^{z_j/T}\). Lower \(T\) is more deterministic.</td></tr>
+<tr><td><strong>Attention</strong></td><td>\(\text{softmax}(QK^\top/\sqrt{d_k})V\). Queries match keys; the weights mix values.</td></tr>
+<tr><td><strong>Perplexity</strong></td><td>\(e^{\mathcal{L}}\), the exponential of the average next-token cross-entropy. Lower is better.</td></tr>
+<tr><td><strong>Cosine similarity</strong></td><td>\(\mathbf{a}\cdot\mathbf{b}/(\lVert\mathbf{a}\rVert\lVert\mathbf{b}\rVert)\); used for semantic search and retrieval.</td></tr>
+<tr><td><strong>Training stages</strong></td><td>Pre-training (next token), instruction tuning (follow requests), preference tuning such as RLHF (preferred, safer answers).</td></tr>
+<tr><td><strong>Key paper</strong></td><td>Vaswani and colleagues (2017), "Attention Is All You Need", introduced the Transformer.</td></tr>
+</table></div>
+
+<section id="ps">
+<h2>Problem set 7</h2>
+<div id="ps7"></div>
+<h3>Concept check</h3>
+<div id="check"></div>
+</section>
+
+<h2>Key takeaways</h2>
+<div class="card"><ul class="takeaways">
+  <li>Language models generate text one token at a time from a probability distribution.</li>
+  <li>Attention lets every position gather information from the positions that matter to it.</li>
+  <li>Embeddings place meaning in a vector space; similarity is measured by angle.</li>
+  <li>Chat assistants are pre-trained, then instruction-tuned, then tuned on human preferences.</li>
+</ul></div>
+<h3>Further reading</h3>
+<ul>
+  <li><a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Vaswani and colleagues (2017). Attention Is All You Need</a></li>
+  <li><a href="https://jalammar.github.io/illustrated-transformer/" target="_blank" rel="noopener">Alammar, The Illustrated Transformer</a></li>
+  <li><a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Ouyang and colleagues (2022). Training language models to follow instructions with human feedback</a></li>
+</ul>
+<p class="noprint"><button class="btn" id="complete">Mark lecture complete</button></p>
+<div class="lesson-nav noprint" id="lesson-nav"></div>
+</div>
+</main>
+<footer><div class="wrap"><p>Foundations of Artificial Intelligence, a self-paced university-level course by Prajindra. Content current as of December 2026. Original material, licensed CC BY 4.0.</p></div></footer>
+<script src="assets/js/core.js"></script><script src="assets/js/viz.js"></script><script src="assets/js/course.js"></script>
+<script>
+Course.init(COURSE); Course.lecture('l7');
+const softmax = (z, T) => { const m = Math.max(...z.map(v=>v/T)); const e = z.map(v=>Math.exp(v/T - m)); const s = e.reduce((a,b)=>a+b,0); return e.map(v=>v/s); };
+
+/* Pipeline figure */
+(function(){
+  const B = [['Text','"The cat sat"'],['Tokens','The | cat | sat'],['Embeddings','vectors + position'],['Transformer','N stacked blocks'],['Logits','a score per token'],['Softmax','probabilities'],['Next token','"on"']];
+  let s = '<defs><marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-ink"/></marker></defs>';
+  B.forEach((b,i)=>{ const x = 6 + i*137, hot = i===3; s += '<rect class="box'+(hot?' ink':'')+'" x="'+x+'" y="'+(hot?30:50)+'" width="118" height="'+(hot?120:80)+'"/>' + '<text class="label'+(hot?' inv':'')+'" x="'+(x+59)+'" y="'+(hot?84:84)+'" text-anchor="middle">'+b[0]+'</text>' + '<text class="label small'+(hot?' inv':'')+'" x="'+(x+59)+'" y="'+(hot?104:104)+'" text-anchor="middle">'+b[1].replace(/&/g,'&amp;')+'</text>';
+    if(i<B.length-1) s += '<path class="flow" d="M'+(x+120)+' 90 L'+(x+135)+' 90" marker-end="url(#fa)"/>'; });
+  s += '<path class="guide" d="M935 132 L935 178 L65 178 L65 132" marker-end="url(#fa)"/>' + Viz.text(500, 194, 'append the new token and repeat', 'label small', 'middle');
+  document.getElementById('flow').innerHTML = s;
+})();
+
+/* Scale chart */
+(function(){
+  const M = [['BERT-large','2018',3.4e8],['GPT-2','2019',1.5e9],['GPT-3','2020',1.75e11],['PaLM','2022',5.4e11],['Llama 3.1 405B','2024',4.05e11]];
+  const F = Viz.frame({w:680, h:320, pad:[20,20,56,70], x:[0,M.length], y:[1e8,1e12], logy:true, xt:[], yt:[1e8,1e9,1e10,1e11,1e12], yf:v=>({1e8:'100M',1e9:'1B',1e10:'10B',1e11:'100B',1e12:'1T'})[v], yl:'Parameters (log scale)'});
+  let s = '';
+  M.forEach((m,i)=>{ const x = F.X(i+0.5), y = F.Y(m[2]); s += '<rect class="bar s1" x="'+(x-34)+'" y="'+y.toFixed(1)+'" width="68" height="'+(F.Y(1e8)-y).toFixed(1)+'"/>' + Viz.text(x, F.Y(1e8)+18, m[0], 'label small', 'middle') + Viz.text(x, F.Y(1e8)+34, m[1], 'tick', 'middle') + Viz.text(x, y-6, m[2]>=1e9 ? (m[2]/1e9)+'B' : (m[2]/1e6)+'M', 'label small', 'middle'); });
+  Viz.mount(document.getElementById('scale'), F, s);
+})();
+
+/* Lab 1: sampler */
+(function(){
+  const PROMPT = 'The cat sat on the';
+  const C = [['mat',3.2],['floor',2.6],['sofa',2.3],['chair',1.9],['windowsill',1.6],['keyboard',1.0],['roof',0.8],['piano',0.2],['moon',-0.6],['spreadsheet',-1.2]];
+  let T = 1, topk = 10, out = [], counts = null; const r = Viz.rng(99);
+  const wrap = document.getElementById('temp-sl');
+  Viz.slider(wrap, 'Temperature T', 0.1, 2.5, 0.05, T, v=>v.toFixed(2), v=>{ T = v; counts = null; draw(); });
+  Viz.slider(wrap, 'Top-k (keep the k best)', 1, 10, 1, topk, null, v=>{ topk = v; counts = null; draw(); });
+  const probs = () => { const p = softmax(C.map(c=>c[1]), T); const keep = p.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).slice(0,topk).map(x=>x[1]); const q = p.map((v,i)=>keep.includes(i)?v:0); const s = q.reduce((a,b)=>a+b,0); return q.map(v=>v/s); };
+  const sample = p => { let u = r(), i = 0; while(i < p.length-1 && u > p[i]){ u -= p[i]; i++; } return i; };
+  function draw(){
+    const p = probs();
+    const F = Viz.frame({w:680, h:300, pad:[16,16,64,52], x:[0,C.length], y:[0,1], xt:[], yt:[0,.25,.5,.75,1], yf:v=>Math.round(v*100)+'%', yl:'Probability'});
+    let s = '';
+    C.forEach((c,i)=>{ const x = F.X(i+0.5), y = F.Y(p[i]); s += '<rect class="bar s1" x="'+(x-22)+'" y="'+y.toFixed(1)+'" width="44" height="'+(F.Y(0)-y).toFixed(1)+'"/>';
+      if(counts) s += '<rect class="bar s3" x="'+(x-8)+'" y="'+F.Y(counts[i]/100).toFixed(1)+'" width="16" height="'+(F.Y(0)-F.Y(counts[i]/100)).toFixed(1)+'"/>';
+      s += '<text class="label small" transform="translate('+x+' '+(F.Y(0)+12)+') rotate(35)">'+c[0]+'</text>'; });
+    Viz.mount(document.getElementById('probs'), F, s);
+    const g = document.getElementById('gen'); g.textContent = PROMPT + ' '; out.forEach(w=>{ const m = document.createElement('mark'); m.textContent = w; g.append(m, ' '); });
+    document.getElementById('gen-r').textContent = counts ? 'Yellow bars: how often each word came up in 100 samples. "mat" has ' + (p[0]*100).toFixed(1) + '% probability at T = ' + T.toFixed(2) + '.' : 'At T = ' + T.toFixed(2) + ', "mat" has ' + (p[0]*100).toFixed(1) + '% probability and "spreadsheet" ' + (p[9]*100).toFixed(2) + '%.';
+  }
+  document.getElementById('g1').addEventListener('click', ()=>{ out = [C[sample(probs())][0]]; draw(); });
+  document.getElementById('g20').addEventListener('click', ()=>{ const p = probs(); counts = new Array(C.length).fill(0); for(let i=0;i<100;i++) counts[sample(p)]++; draw(); });
+  document.getElementById('greset').addEventListener('click', ()=>{ out = []; counts = null; draw(); });
+  draw();
+})();
+
+/* Lab 2: attention */
+(function(){
+  const S = {tired:'The animal didn\'t cross the street because it was too tired'.split(' '), wide:'The animal didn\'t cross the street because it was too wide'.split(' ')};
+  let which = 'tired', q = 7;
+  const weights = (toks, qi) => { const w = toks.map((t,j)=> j > qi ? 0 : (j===qi ? 1.2 : 0.4 + 0.6*Math.exp(-(qi-j)/2)));
+    if(toks[qi]==='it'){ const tgt = which==='tired' ? 1 : 5; w[tgt] += 5; w[which==='tired'?5:1] += 0.8; }
+    if(toks[qi]==='tired'||toks[qi]==='wide'){ w[7] += 2.5; w[which==='tired'?1:5] += 2; }
+    if(toks[qi]==='cross'){ w[1] += 2; w[5] += 1.5; }
+    if(toks[qi]==='street'){ w[3] += 2; }
+    const s = w.reduce((a,b)=>a+b,0); return w.map(v=>v/s); };
+  const pick = document.getElementById('sent-pick');
+  [['tired','…because it was too tired'],['wide','…because it was too wide']].forEach(([k,l])=>{ const b = document.createElement('button'); b.className = 'btn small ' + (k===which?'':'ghost'); b.textContent = l; b.addEventListener('click', ()=>{ which = k; pick.querySelectorAll('button').forEach(x=>x.classList.toggle('ghost', x!==b)); draw(); }); pick.appendChild(b); });
+  function draw(){
+    const toks = S[which], w = weights(toks, q);
+    const box = document.getElementById('att-tokens'); box.innerHTML = '';
+    toks.forEach((t,i)=>{ const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if(i===q) b.classList.add('sel'); b.setAttribute('aria-pressed', i===q); b.addEventListener('click', ()=>{ q = i; draw(); }); box.appendChild(b); });
+    const F = Viz.frame({w:680, h:280, pad:[16,16,70,52], x:[0,toks.length], y:[0, Math.max(0.5, ...w)], xt:[], yt:[0, 0.25, 0.5].filter(v=>v<=Math.max(0.5,...w)), yf:v=>Math.round(v*100)+'%', yl:'Attention weight'});
+    let s = '';
+    toks.forEach((t,i)=>{ const x = F.X(i+0.5), y = F.Y(w[i]); s += '<rect class="bar '+(i===q?'s4':'s1')+'" x="'+(x-18)+'" y="'+y.toFixed(1)+'" width="36" height="'+(F.Y(0)-y).toFixed(1)+'"/>' + '<text class="label small" transform="translate('+(x-4)+' '+(F.Y(0)+12)+') rotate(40)">'+Viz.esc(t)+'</text>'; });
+    Viz.mount(document.getElementById('att'), F, s);
+    const top = w.map((v,i)=>[v,i]).filter(x=>x[1]!==q).sort((a,b)=>b[0]-a[0])[0];
+    document.getElementById('att-r').textContent = '"' + toks[q] + '" attends most to "' + toks[top[1]] + '" (' + Math.round(top[0]*100) + '%). Words after it get zero weight because of the causal mask.';
+  }
+  draw();
+})();
+
+/* Lab 3: query-key arithmetic */
+(function(){
+  const K = [['cat',[1,0.2]],['sat',[0.1,1]],['mat',[-0.9,0.4]],['the',[-0.3,-1]]];
+  let ang = 20, len = 2;
+  const wrap = document.getElementById('qk-sl');
+  Viz.slider(wrap, 'Query direction (degrees)', 0, 359, 1, ang, v=>v+'°', v=>{ ang = v; draw(); });
+  Viz.slider(wrap, 'Query length', 0.2, 6, 0.1, len, v=>v.toFixed(1), v=>{ len = v; draw(); });
+  function draw(){
+    const qv = [len*Math.cos(ang*Math.PI/180), len*Math.sin(ang*Math.PI/180)], d = 2;
+    const sc = K.map(([,k])=>(qv[0]*k[0]+qv[1]*k[1])/Math.sqrt(d)), w = softmax(sc, 1);
+    const P = ([x,y])=>[170+x*40, 170-y*40];
+    let s = '<defs><marker id="qa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-ink"/></marker></defs><line class="gridline" x1="10" x2="330" y1="170" y2="170"/><line class="gridline" y1="10" y2="330" x1="170" x2="170"/>';
+    K.forEach(([n,k],i)=>{ const [x,y] = P([k[0]*2,k[1]*2]); s += '<line class="edge" stroke-width="'+(1+w[i]*8).toFixed(1)+'" style="stroke:var(--series-1)" x1="170" y1="170" x2="'+x+'" y2="'+y+'"/>' + Viz.text(x + (k[0]>=0?6:-6), y + (k[1]>=0?-6:16), n + ' ' + Math.round(w[i]*100) + '%', 'label', k[0]>=0?'start':'end'); });
+    const [qx,qy] = P(qv.map(v=>Math.max(-3.9, Math.min(3.9, v)))); s += '<line class="flow" style="stroke:var(--series-2)" stroke-width="3" x1="170" y1="170" x2="'+qx+'" y2="'+qy+'" marker-end="url(#qa)"/>' + Viz.text(qx+6, qy-6, 'query', 'label small');
+    document.getElementById('qk').innerHTML = s;
+    const tb = document.querySelector('#qk-t tbody'); tb.innerHTML = '';
+    K.forEach(([n],i)=>{ const tr = document.createElement('tr'); [n, sc[i].toFixed(2), (w[i]*100).toFixed(1)+'%'].forEach(v=>{ const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); }); tb.appendChild(tr); });
+    document.getElementById('qk-r').textContent = 'Query (' + qv.map(v=>v.toFixed(2)).join(', ') + '). Each score is q · k / √2; softmax turns the scores into weights that add up to 100%.';
+  }
+  draw();
+})();
+
+/* Lab 4: embeddings */
+(function(){
+  const E = {king:[6,2],queen:[6,5.3],man:[2.4,1.4],woman:[2.4,4.7],prince:[5.2,1.3],princess:[5.2,4.6],cat:[-3.6,-2.2],dog:[-3,-3],kitten:[-4.4,-1.4],puppy:[-3.8,-3.9],apple:[1.4,-5],banana:[2.4,-5.6],orange:[1.8,-4.2],paris:[-5,4],london:[-5.8,3.2],tokyo:[-4.4,2.6]};
+  let sel = [], showA = false; const mean = Object.values(E).reduce((a,v)=>[a[0]+v[0]/16, a[1]+v[1]/16],[0,0]);
+  const cos = (a,b)=>{ a = [a[0]-mean[0], a[1]-mean[1]]; b = [b[0]-mean[0], b[1]-mean[1]]; return (a[0]*b[0]+a[1]*b[1])/(Math.hypot(...a)*Math.hypot(...b)); };
+  const svg = document.getElementById('emb');
+  function draw(){
+    const F = Viz.frame({w:680, h:400, pad:[16,16,16,16], x:[-7,8], y:[-7,7], xt:[], yt:[]});
+    let s = '<defs><marker id="ea" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-ink"/></marker></defs>';
+    if(showA){ const arr = (a,b,cls)=>'<line class="flow" style="stroke:var(--series-'+cls+')" x1="'+F.X(a[0])+'" y1="'+F.Y(a[1])+'" x2="'+F.X(b[0])+'" y2="'+F.Y(b[1])+'" marker-end="url(#ea)"/>'; s += arr(E.man,E.woman,2) + arr(E.king,E.queen,2) + arr(E.man,E.king,1) + arr(E.woman,E.queen,1); }
+    if(sel.length===2) s += '<line class="guide" x1="'+F.X(E[sel[0]][0])+'" y1="'+F.Y(E[sel[0]][1])+'" x2="'+F.X(E[sel[1]][0])+'" y2="'+F.Y(E[sel[1]][1])+'"/>';
+    Object.entries(E).forEach(([w,[x,y]])=>{ const on = sel.includes(w); s += '<g class="hit" data-w="'+w+'" tabindex="0" role="button" aria-label="'+w+'"><circle class="dot '+(on?'s2':'s1')+'" cx="'+F.X(x)+'" cy="'+F.Y(y)+'" r="'+(on?8:6)+'"/>' + Viz.text(F.X(x)+10, F.Y(y)+4, w, 'label') + '</g>'; });
+    Viz.mount(svg, F, s);
+    svg.querySelectorAll('.hit').forEach(g=>{ const go = ()=>{ const w = g.dataset.w; sel = sel.length>=2 ? [w] : sel.includes(w) ? sel : sel.concat(w); showA = false; draw(); }; g.addEventListener('click', go); g.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } }); });
+    const r = document.getElementById('emb-r');
+    if(showA){ const v = [E.king[0]-E.man[0]+E.woman[0], E.king[1]-E.man[1]+E.woman[1]]; const best = Object.entries(E).filter(([w])=>!['king','man','woman'].includes(w)).map(([w,p])=>[w,Math.hypot(p[0]-v[0],p[1]-v[1])]).sort((a,b)=>a[1]-b[1])[0]; r.textContent = 'king − man + woman lands at (' + v.map(x=>x.toFixed(1)).join(', ') + '). The nearest word is "' + best[0] + '". The red arrows (gender) are parallel, and so are the blue ones (royalty).'; }
+    else if(sel.length===2) r.textContent = 'Cosine similarity of "' + sel[0] + '" and "' + sel[1] + '": ' + cos(E[sel[0]],E[sel[1]]).toFixed(2) + ' (measured from the centre of the cloud).';
+    else r.textContent = sel.length ? 'Now click a second word.' : 'Click a word to start.';
+  }
+  document.getElementById('analogy').addEventListener('click', ()=>{ showA = true; sel = []; draw(); });
+  draw();
+})();
+
+Course.numeric(document.getElementById('ps7'), [
+ {q:'Three tokens have logits \\(z = (2, 1, 0)\\). With temperature \\(T = 1\\), what is the probability of the first token? Three decimal places.', ans:0.665, tol:0.002, sol:'<p>\\(e^2/(e^2+e^1+e^0) = 7.389/(7.389+2.718+1) = 7.389/11.107 \\approx 0.665\\).</p>'},
+ {q:'Same logits, \\(T = 0.5\\). What is the probability of the first token now? Three decimal places.', ans:0.867, tol:0.002, sol:'<p>Divide by \\(T\\): \\((4, 2, 0)\\). \\(e^4/(e^4+e^2+1) = 54.60/(54.60+7.389+1) \\approx 0.867\\). Lower temperature sharpens the distribution.</p>'},
+ {q:'In scaled dot-product attention with key dimension \\(d_k = 64\\), what number are the dot products divided by?', ans:8, tol:0.001, sol:'<p>\\(\\sqrt{64} = 8\\).</p>'},
+ {q:'A query \\(\\mathbf{q} = (1, 0, 1, 0)\\) and a key \\(\\mathbf{k} = (1, 1, 1, 1)\\), with \\(d_k = 4\\). What is the scaled attention score?', ans:1, tol:0.001, sol:'<p>\\(\\mathbf{q}\\cdot\\mathbf{k} = 2\\). \\(2/\\sqrt{4} = 1\\).</p>'},
+ {q:'What is the cosine similarity of \\((1, 2, 2)\\) and \\((2, 1, 2)\\)? Three decimal places.', ans:0.889, tol:0.002, sol:'<p>Dot product \\(2 + 2 + 4 = 8\\). Both lengths are \\(\\sqrt{9} = 3\\). \\(8/9 \\approx 0.889\\).</p>'},
+ {q:'A model\'s average next-token cross-entropy on a test set is 2.0 nats. What is its perplexity? Two decimal places.', ans:7.39, tol:0.01, sol:'<p>\\(e^{2.0} \\approx 7.39\\): on average the model is about as uncertain as choosing between seven or so equally likely tokens.</p>'}
+], 'l7');
+
+Course.quiz(document.getElementById('check'), [
+ {q:'What does a language model actually compute at each step?', opts:['A probability distribution over the next token','A database lookup of the correct answer','The meaning of the whole document at once, then the answer'], a:0, why:'Generation is repeated next-token prediction from a probability distribution.'},
+ {q:'Setting temperature close to 0 makes the output:', opts:['More random','Nearly deterministic: the most probable token is chosen','Longer'], a:1, why:'Low temperature concentrates probability on the top-scoring token.'},
+ {q:'Which training stage teaches the most general knowledge and uses the most compute?', opts:['Pre-training on next-token prediction','Instruction tuning','Preference tuning'], a:0, why:'Pre-training on huge corpora is where most knowledge and capability comes from; later stages shape behaviour.'}
+], {name:'c7'});
+</script>
+</body></html>
